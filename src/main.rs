@@ -4,6 +4,7 @@ mod config;
 mod crypto;
 mod error;
 mod mcp;
+mod render;
 mod search;
 mod state;
 mod vault;

@@ -5,7 +5,7 @@ use crate::vault::Node;
 use axum::extract::{Form, Multipart, Path as AxumPath, Query, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode, Uri};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use axum::routing::{any, get, post};
 use axum::{Json, Router};
 use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
@@ -31,10 +31,12 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/move", post(move_path))
         .route("/api/delete", post(delete_path))
         .route("/api/search", get(search))
+        .route("/api/render", get(render_note))
         .route("/api/upload", post(upload))
         .route("/api/attachments", get(attachments))
         .route("/api/{*rest}", any(api_not_found))
         .route("/files/{*path}", get(file))
+        .route("/p/{*path}", get(read_page))
         .route("/mcp", post(crate::mcp::handle))
         .route("/capture", post(capture))
         .fallback(get(static_handler))
@@ -52,7 +54,10 @@ async fn auth_middleware(State(state): State<Arc<AppState>>, req: Request, next:
         path,
         "/api/status" | "/api/login" | "/api/unlock" | "/api/whoami" | "/mcp"
     );
-    let needs_auth = path.starts_with("/api/") || path.starts_with("/files/") || path == "/capture";
+    let needs_auth = path.starts_with("/api/")
+        || path.starts_with("/files/")
+        || path.starts_with("/p/")
+        || path == "/capture";
     if public || !needs_auth || state.cfg.auth == "none" {
         return next.run(req).await;
     }
@@ -248,6 +253,19 @@ async fn search(State(state): State<Arc<AppState>>, Query(q): Query<SearchQuery>
     Json(json!({ "hits": hits }))
 }
 
+async fn render_note(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<PathQuery>,
+) -> Result<Json<Value>, AppError> {
+    let path = state.vault.canonical_path(&q.path)?;
+    let markdown = state.vault.read_note(&path)?;
+    Ok(Json(json!({
+        "path": path,
+        "title": crate::render::first_heading(&markdown),
+        "html": crate::render::render(&markdown),
+    })))
+}
+
 async fn upload(
     State(state): State<Arc<AppState>>,
     mut multipart: Multipart,
@@ -292,6 +310,66 @@ async fn file(
         HeaderValue::from_static("private, max-age=3600"),
     );
     Ok((headers, bytes).into_response())
+}
+
+async fn read_page(
+    State(state): State<Arc<AppState>>,
+    AxumPath(path): AxumPath<String>,
+) -> Result<Html<String>, AppError> {
+    let rel = state.vault.canonical_path(&path)?;
+    let markdown = state.vault.read_note(&rel)?;
+    let body = crate::render::render(&markdown);
+    let title = crate::render::first_heading(&markdown).unwrap_or_else(|| rel.clone());
+    Ok(Html(read_only_page(&title, &body)))
+}
+
+fn escape_html(input: &str) -> String {
+    input
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+fn read_only_page(title: &str, body: &str) -> String {
+    let title = escape_html(title);
+    format!(
+        r#"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{title}</title>
+<style>
+:root {{ color-scheme: light dark; --bg:#fff; --panel:#fafafa; --text:#000; --muted:#666; --border:#eaeaea; --code:#f7f7f7; }}
+@media (prefers-color-scheme: dark) {{ :root {{ --bg:#000; --panel:#0a0a0a; --text:#fff; --muted:#a1a1a1; --border:#262626; --code:#111; }} }}
+* {{ box-sizing: border-box; }}
+body {{ margin:0; background:var(--bg); color:var(--text); font:16px/1.75 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif; }}
+header {{ border-bottom:1px solid var(--border); padding:14px 24px; }}
+header a {{ color:var(--text); text-decoration:none; font-weight:650; letter-spacing:-.04em; }}
+main {{ max-width:760px; margin:0 auto; padding:48px 24px 96px; }}
+h1,h2,h3 {{ line-height:1.25; letter-spacing:-.02em; }}
+h1 {{ font-size:2em; }}
+a {{ color:var(--text); text-decoration:underline; text-decoration-color:var(--muted); }}
+code {{ font-family:ui-monospace,Consolas,monospace; font-size:.88em; background:var(--code); padding:1px 4px; border-radius:4px; }}
+pre {{ background:var(--code); border:1px solid var(--border); border-radius:9px; padding:16px; overflow:auto; }}
+pre code {{ background:transparent; padding:0; }}
+blockquote {{ margin:1em 0; padding-left:16px; border-left:2px solid var(--border); color:var(--muted); }}
+table {{ border-collapse:collapse; width:100%; margin:1em 0; }}
+th,td {{ border:1px solid var(--border); padding:8px 12px; text-align:left; }}
+th {{ background:var(--panel); }}
+img {{ max-width:100%; border-radius:8px; }}
+li.task-list-item {{ list-style:none; }}
+input[type=checkbox] {{ margin-right:8px; }}
+</style>
+</head>
+<body>
+<header><a href="/">NoNote</a></header>
+<main>{body}</main>
+</body>
+</html>"#
+    )
 }
 
 #[derive(Deserialize)]
@@ -360,7 +438,8 @@ fn asset_response(path: &str, data: Vec<u8>) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(
         header::CONTENT_TYPE,
-        HeaderValue::from_str(mime.as_ref()).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+        HeaderValue::from_str(mime.as_ref())
+            .unwrap_or(HeaderValue::from_static("application/octet-stream")),
     );
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
     (headers, data).into_response()

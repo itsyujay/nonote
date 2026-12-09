@@ -156,6 +156,19 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `GET` | `/files/<path>` | Download an attachment |
 | `POST` | `/capture` | PWA share target (`title`, `text`, `url`) |
 
+### Read-only pages
+
+Every note has a server-rendered, JavaScript-free read view:
+
+```text
+GET /p/<space>/<path>          # e.g. /p/memory/10-projects/demo/DEPLOY.md
+GET /api/render?path=...       # JSON { title, html }
+```
+
+The read view uses `pulldown-cmark` (tables, task lists, strikethrough, footnotes) and escapes raw HTML, so clipped pages cannot inject scripts. It sits behind the same auth / Cloudflare Access as the app.
+
+![read-only page](docs/read-only-page.png)
+
 ## Development
 
 ```bash
@@ -185,14 +198,27 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (common word) | 8.18 ms avg, 11.6 ms p95 |
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
-| Windows binary | 3.5 MB |
-| Initial JS | 25 KB gzip |
-| Editor chunk (lazy) | 178 KB gzip |
+| Windows binary | 4.3 MB |
+| Initial JS | 28 KB gzip |
+| Editor chunk (lazy) | 176 KB gzip |
 
-Run it yourself:
+The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
+
+### Budgets
+
+`scripts/perf-budget.mjs` enforces the following in CI:
+
+| Item | Budget | Current |
+|---|---|---|
+| Initial JS (gzip) | 32 KB | 28.0 KB |
+| Editor chunk (gzip) | 200 KB | 176.1 KB |
+| CSS (gzip) | 8 KB | 3.2 KB |
+| Binary | 6 MB | 4.3 MB |
+
+Run it yourself after a build:
 
 ```bash
-BIN=target/release/nonote scripts/bench.sh /tmp/nonote-bench 10000
+node scripts/perf-budget.mjs target/release/nonote
 ```
 
 ## Windows build without the MSVC SDK

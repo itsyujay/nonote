@@ -234,10 +234,7 @@ impl Vault {
         }
         let text = String::from_utf8(self.read_bytes(rel)?)
             .map_err(|_| AppError::BadRequest("note is not valid UTF-8".into()))?;
-        Ok(text
-            .strip_prefix('\u{feff}')
-            .unwrap_or(&text)
-            .to_string())
+        Ok(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
     }
 
     pub fn write_note(&self, rel: &str, content: &str) -> Result<(), AppError> {

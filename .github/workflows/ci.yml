@@ -17,3 +17,5 @@ jobs:
       - run: cd web && npm ci && npm run build
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: node scripts/perf-budget.mjs target/release/nonote
