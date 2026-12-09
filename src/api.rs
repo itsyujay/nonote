@@ -488,8 +488,16 @@ async fn upload(
     Err(AppError::BadRequest("missing file field".into()))
 }
 
-async fn attachments(State(state): State<Arc<AppState>>) -> Result<Json<Vec<Node>>, AppError> {
-    Ok(Json(state.vault.list_attachments()?))
+async fn attachments(State(state): State<Arc<AppState>>) -> Result<Json<Value>, AppError> {
+    let list = state.vault.list_attachments()?;
+    let items: Vec<Value> = list
+        .into_iter()
+        .map(|n| {
+            let (mtime, size) = state.vault.stamp(&n.path).unwrap_or((0, 0));
+            json!({ "name": n.name, "path": n.path, "size": size, "mtime": mtime })
+        })
+        .collect();
+    Ok(Json(json!(items)))
 }
 
 async fn file(

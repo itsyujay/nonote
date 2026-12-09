@@ -8,6 +8,7 @@
   export let space = "";
   export let onUpload = null;
   export let onWiki = null;
+  export let onPreview = null;
 
   let root;
   let blocks = parse(value);
@@ -337,13 +338,13 @@
     emit();
   }
 
-  function imageFromDataTransfer(dt) {
+  function fileFromDataTransfer(dt) {
     if (!dt) return null;
     const items = dt.items ? Array.from(dt.items) : [];
-    const item = items.find((i) => i.kind === "file" && i.type.startsWith("image/"));
+    const item = items.find((i) => i.kind === "file");
     if (item) return item.getAsFile();
     const files = dt.files ? Array.from(dt.files) : [];
-    return files.find((f) => f.type.startsWith("image/")) || null;
+    return files[0] || null;
   }
 
   function currentBlockIndex() {
@@ -356,24 +357,37 @@
     return index >= 0 ? index : blocks.length - 1;
   }
 
-  async function insertImage(file) {
+  async function insertFile(file) {
     if (!file || !onUpload) return;
     const url = await onUpload(file);
     if (!url) return;
     const index = currentBlockIndex();
-    const image = {
-      id: `n${nid++}`,
-      type: "image",
-      alt: file.name.replace(/\.[^.]+$/, ""),
-      src: url,
-    };
-    blocks.splice(index + 1, 0, image);
+    const image = (file.type || "").startsWith("image/");
+    const block = image
+      ? {
+          id: `n${nid++}`,
+          type: "image",
+          alt: file.name.replace(/\.[^.]+$/, ""),
+          src: url,
+        }
+      : {
+          id: `n${nid++}`,
+          type: "paragraph",
+          text: `[${file.name}](${url})`,
+        };
+    blocks.splice(index + 1, 0, block);
     blocks = [...blocks];
     commit();
-    focusBlock(image.id, "end");
+    focusBlock(block.id, "end");
   }
 
   function handleClick(event) {
+    const image = event.target.closest && event.target.closest(".next-image img");
+    if (image) {
+      event.preventDefault();
+      if (onPreview) onPreview(image.getAttribute("src"));
+      return;
+    }
     const wiki = event.target.closest && event.target.closest(".wikilink");    if (wiki) {
       event.preventDefault();
       if (onWiki) onWiki(wiki.dataset.wiki || wiki.textContent);
@@ -393,10 +407,10 @@
 
   async function handlePaste(event) {
     if (source) return;
-    const file = imageFromDataTransfer(event.clipboardData);
+    const file = fileFromDataTransfer(event.clipboardData);
     if (file) {
       event.preventDefault();
-      await insertImage(file);
+      await insertFile(file);
       return;
     }
     const text = event.clipboardData && event.clipboardData.getData("text/plain");
@@ -416,10 +430,10 @@
 
   async function handleDrop(event) {
     if (source) return;
-    const file = imageFromDataTransfer(event.dataTransfer);
+    const file = fileFromDataTransfer(event.dataTransfer);
     if (!file) return;
     event.preventDefault();
-    await insertImage(file);
+    await insertFile(file);
   }
 
   function deleteRow(block) {

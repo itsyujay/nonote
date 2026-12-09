@@ -45,6 +45,9 @@
   let settingsOpen = false;
   let settingsComp = null;
   let settingsPromise = null;
+  let attachmentsOpen = false;
+  let attachments = [];
+  let previewSrc = "";
   let fileInput;
   let editorRef;
   let editorComp = null;
@@ -100,6 +103,62 @@
     form.append("file", file);
     const result = await api("/api/upload", { method: "POST", body: form });
     return result.url;
+  }
+
+  function fileUrl(path) {
+    return "/files/" + path;
+  }
+
+  function fileName(path) {
+    return path.split("/").pop();
+  }
+
+  function isImageFile(path) {
+    return /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(path);
+  }
+
+  function formatSize(bytes) {
+    if (!bytes) return "0 KB";
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  }
+
+  async function openAttachments() {
+    attachmentsOpen = true;
+    try {
+      const list = await api("/api/attachments");
+      attachments = Array.isArray(list) ? list : [];
+    } catch {
+      attachments = [];
+    }
+  }
+
+  function insertAttachment(path) {
+    insertAtCursor(`\n[${fileName(path)}](${fileUrl(path)})\n`);
+    attachmentsOpen = false;
+  }
+
+  async function copyAttachment(path) {
+    const md = `[${fileName(path)}](${fileUrl(path)})`;
+    try {
+      await navigator.clipboard.writeText(md);
+      toastMsg(t("attach.copied"));
+    } catch {
+      toastMsg(t("attach.copyFailed"));
+    }
+  }
+
+  async function deleteAttachment(path) {
+    if (!confirm(t("confirm.delete", path))) return;
+    try {
+      await api("/api/delete", { method: "POST", ...jsonBody({ path }) });
+      markSelfWrite();
+      attachments = attachments.filter((a) => a.path !== path);
+      toastMsg(t("toast.deleted"));
+      await reloadTreeQuietly();
+    } catch (e) {
+      toastMsg(e.message);
+    }
   }
 
   async function openSettings() {
@@ -242,6 +301,12 @@
     else collapsed.add(path);
     collapsed = new Set(collapsed);
     rebuild();
+  }
+
+  function openTreeRow(node) {
+    if (node.kind === "dir") toggle(node.path);
+    else if (node.kind === "file") window.open(fileUrl(node.path), "_blank", "noopener");
+    else openNote(node.path);
   }
 
   function route() {
@@ -802,6 +867,10 @@
         e.preventDefault();
         if (searchEl) searchEl.focus();
       }
+      if (e.key === "Escape") {
+        previewSrc = "";
+        attachmentsOpen = false;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         save();
@@ -910,7 +979,7 @@
           class="row"
           class:active={node.path === current}
           style={`padding-left:${8 + node.depth * 14}px`}
-          on:click={() => (node.kind === "dir" ? toggle(node.path) : openNote(node.path))}
+          on:click={() => openTreeRow(node)}
           on:mouseenter={() => node.kind === "note" && hoverPrefetch(node.path)}
           on:focus={() => node.kind === "note" && hoverPrefetch(node.path)}
         >
@@ -979,6 +1048,7 @@
         <Icon name="settings" />
       </button>
       <button class="icon-btn" title={t("app.upload")} on:click={() => fileInput.click()}><Icon name="upload" /></button>
+      <button class="icon-btn" title={t("attach.title")} on:click={openAttachments}><Icon name="paperclip" /></button>
       <button class="icon-btn" title={t("app.rename")} on:click={openRename}><Icon name="pencil" /></button>
       <button class="icon-btn danger" title={t("app.delete")} on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
@@ -994,6 +1064,7 @@
           space={activeSpace}
           onUpload={uploadImage}
           onWiki={openWiki}
+          onPreview={(src) => (previewSrc = src)}
           onChange={(v) => {
             content = v;
             onInput();
@@ -1091,6 +1162,60 @@
     onLang={(value) => { lang = value; applyLang(); }}
     onClose={() => (settingsOpen = false)}
   />
+{/if}
+
+{#if attachmentsOpen}
+  <div
+    class="overlay"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    on:click|self={() => (attachmentsOpen = false)}
+    on:keydown={(e) => {
+      if (e.key === "Escape") attachmentsOpen = false;
+    }}
+  >
+    <div class="card files-card">
+      <div class="settings-head">
+        <h2>{t("attach.title")}</h2>
+        <button class="icon-btn" title={t("settings.close")} on:click={() => (attachmentsOpen = false)}>
+          <Icon name="x" />
+        </button>
+      </div>
+      {#if attachments.length === 0}
+        <p class="files-empty">{t("attach.empty")}</p>
+      {:else}
+        <div class="files-grid">
+          {#each attachments as a (a.path)}
+            <div class="file-item">
+              <a class="file-thumb" href={fileUrl(a.path)} target="_blank" rel="noopener" title={a.name}>
+                {#if isImageFile(a.path)}
+                  <img src={fileUrl(a.path)} alt={a.name} loading="lazy" />
+                {:else}
+                  <Icon name="file" size={26} />
+                {/if}
+              </a>
+              <div class="file-name" title={a.path}>{a.name}</div>
+              <div class="file-meta">{formatSize(a.size)}</div>
+              <div class="file-actions">
+                <button class="btn" on:click={() => insertAttachment(a.path)}>{t("attach.insert")}</button>
+                <button class="btn" on:click={() => copyAttachment(a.path)}>{t("attach.copy")}</button>
+                <button class="icon-btn danger" title={t("app.delete")} on:click={() => deleteAttachment(a.path)}>
+                  <Icon name="trash" size={14} />
+                </button>
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+{#if previewSrc}
+  <div class="lightbox" role="dialog" aria-modal="true" tabindex="-1" on:click={() => (previewSrc = "")}>
+    <img src={previewSrc} alt="" />
+  </div>
 {/if}
 
 {#if toast}
