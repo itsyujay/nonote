@@ -79,6 +79,8 @@ async fn status(State(state): State<Arc<AppState>>) -> Json<Value> {
         "locked": state.vault.is_locked(),
         "auth": state.cfg.auth,
         "notes": state.search.read().unwrap().len(),
+        "spaces": state.vault.space_meta(),
+        "default_note": state.vault.default_note(),
         "uptime_secs": state.started.elapsed().as_secs(),
     }))
 }
@@ -164,7 +166,7 @@ async fn get_note(
     State(state): State<Arc<AppState>>,
     Query(q): Query<PathQuery>,
 ) -> Result<Json<Value>, AppError> {
-    let path = state.vault.normalize_rel(&q.path)?;
+    let path = state.vault.canonical_path(&q.path)?;
     let content = state.vault.read_note(&path)?;
     Ok(Json(json!({
         "path": path,
@@ -277,7 +279,7 @@ async fn file(
     State(state): State<Arc<AppState>>,
     AxumPath(path): AxumPath<String>,
 ) -> Result<Response, AppError> {
-    let rel = state.vault.normalize_rel(&path)?;
+    let rel = state.vault.canonical_path(&path)?;
     let bytes = state.vault.read_bytes(&rel)?;
     let mime = mime_guess::from_path(&rel).first_or_octet_stream();
     let mut headers = HeaderMap::new();
@@ -307,7 +309,10 @@ async fn capture(
     Form(form): Form<CaptureForm>,
 ) -> Result<Redirect, AppError> {
     let stamp = chrono::Local::now().format("%Y-%m-%d-%H%M%S").to_string();
-    let path = format!("inbox/{stamp}.md");
+    let path = match state.vault.writable_space_name() {
+        Some(space) if state.vault.multihost() => format!("{space}/inbox/{stamp}.md"),
+        _ => format!("inbox/{stamp}.md"),
+    };
     let title = form
         .title
         .filter(|s| !s.trim().is_empty())

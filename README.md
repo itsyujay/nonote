@@ -5,7 +5,9 @@ Fast, file-first, encrypted notes — with a built-in MCP endpoint.
 nonote is a single Rust binary that serves a folder of plain Markdown files as a web app. Folders are folders, notes are `.md` files, and agents can read or write them through the filesystem or the built-in MCP server. Encryption is at rest, so the disk and backups hold ciphertext while the unlocked server still supports search and agent access.
 
 - **File-first** — no database for content. Point it at any folder of Markdown.
-- **Fast** — server-rendered shell, tiny Svelte client (~48 KB gzip), in-memory search, one binary.
+- **Fast** — server-rendered shell, ~25 KB gzip initial JS, in-memory search, one binary.
+- **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
+- **Live preview** — CodeMirror 6, the same editor core Obsidian uses; syntax reveals on the line you are editing.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
 - **Real folder tree** — create, nest, move and delete folders and notes.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
@@ -13,6 +15,8 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Attachments** — upload files from the UI or API and reference them from notes.
 
 ![nonote](docs/desktop.png)
+
+![live preview](docs/live-preview.png)
 
 > Status: v0.1.0, early. Single-user, one vault per process. See [Security model](#security-model).
 
@@ -51,6 +55,8 @@ Or use `docker-compose.yml` after creating the vault once.
 ```text
 nonote init <root> [--encrypt] [--passphrase <pass>] [--auth pass|none]
 nonote serve <root> [--host 127.0.0.1] [--port 3032] [--passphrase <pass>]
+nonote space-add <root> <name> <path> [--encrypt] [--read-only] [--passphrase <pass>]
+nonote space-list <root>
 nonote hash <passphrase>
 nonote token <root>
 ```
@@ -79,14 +85,30 @@ vault/
 - Hidden folders, `.git` and `.nonote` are excluded from the tree.
 - Paths are normalized and checked against the vault root (including symlink escapes).
 
+## Spaces
+
+A vault can expose several folders as top-level spaces:
+
+```bash
+nonote init ~/notes --encrypt
+nonote space-add ~/notes memory ~/memory
+```
+
+API and MCP paths are prefixed with the space name: `notes/index.md`, `memory/00-core/rules.md`. With a single space the prefix is optional, so existing paths keep working. The web UI shows a space switcher and remembers the last one.
+
+Each space can be `encrypted` and/or `read_only`. A common setup is an encrypted personal space plus a plaintext shared-memory folder that other tools and agents edit directly. A `read_only` space is visible but rejects writes.
+
+Note: once a space is encrypted, write to it through the HTTP API or MCP — not by dropping plaintext files into the folder.
+
 ## Encryption model
 
 Encryption is **at rest**, not end-to-end:
 
 - A vault passphrase is stretched with Argon2id into a 256-bit key.
-- Each note and attachment is encrypted with ChaCha20-Poly1305.
-- The associated data is the vault-relative path, so ciphertext cannot be swapped between files.
+- Each note and attachment in an encrypted space is encrypted with ChaCha20-Poly1305.
+- The associated data is the space-relative path, so ciphertext cannot be swapped between files.
 - The key lives in memory only while the vault is unlocked; it is never written to disk.
+- Spaces with `encrypted = false` stay plaintext (useful for a shared memory folder agents edit directly).
 - File and folder **names are not encrypted** — only contents. Do not put secrets in file names.
 - While unlocked, the HTTP API, search, and MCP expose plaintext to authenticated clients. This is what lets agents work; it does not protect against a compromised running server.
 
@@ -124,7 +146,7 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `GET` | `/api/status` | Version, lock state, note count |
 | `POST` | `/api/login` | Log in or unlock (`{"passphrase": "..."}`) |
 | `GET` | `/api/tree` | Folder tree |
-| `GET` | `/api/note?path=...` | Read a note |
+| `GET` | `/api/note?path=...` | Read a note (`notes/index.md`, `memory/...`) |
 | `PUT` | `/api/note` | Write a note (`{"path","content"}`) |
 | `GET` | `/api/search?q=...` | Search |
 | `POST` | `/api/mkdir` | Create a folder |
@@ -150,15 +172,41 @@ cargo run -- serve /tmp/nonote-dev --port 3032
 
 For UI work with hot reload, run `npm run dev` in `web/` and point the Vite proxy at a running nonote server on port 3032.
 
-## Performance targets
+## Performance
 
-- Cold page < 100 ms on localhost
-- Note switch < 50 ms
-- 10k-note search < 20 ms
-- Client JS < 60 KB gzip
-- Binary < 15 MB
+Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 
-These are targets for the 0.1 line, not yet a published benchmark suite.
+| Metric | Result |
+|---|---|
+| Startup to ready | 233 ms |
+| Page shell | 0.44 ms avg |
+| Note fetch | 0.32 ms avg |
+| Search (unique token) | 1.07 ms avg |
+| Search (common word) | 8.18 ms avg, 11.6 ms p95 |
+| Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
+| Resident memory | ~11 MB |
+| Windows binary | 3.5 MB |
+| Initial JS | 25 KB gzip |
+| Editor chunk (lazy) | 178 KB gzip |
+
+Run it yourself:
+
+```bash
+BIN=target/release/nonote scripts/bench.sh /tmp/nonote-bench 10000
+```
+
+## Windows build without the MSVC SDK
+
+If Visual Studio lacks the Windows SDK libs, build with the GNU host toolchain and Zig as the linker:
+
+```bash
+rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+rustup target add x86_64-pc-windows-gnu
+# zig on PATH, plus cargo-zigbuild
+rustup run stable-x86_64-pc-windows-gnu cargo zigbuild --release --target x86_64-pc-windows-gnu
+```
+
+The binary lands in `target/x86_64-pc-windows-gnu/release/nonote.exe`.
 
 ## Security model
 

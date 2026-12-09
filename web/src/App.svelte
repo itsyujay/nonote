@@ -1,10 +1,10 @@
 <script>
   import { onMount, tick } from "svelte";
-  import { marked } from "marked";
-  import DOMPurify from "dompurify";
   import Icon from "./Icon.svelte";
 
-  let status = { locked: false, encrypted: false, auth: "pass", notes: 0, version: "" };
+  let status = { locked: false, encrypted: false, auth: "pass", notes: 0, version: "", spaces: [], default_note: null };
+  let spaces = [];
+  let activeSpace = "";
   let tree = [];
   let flat = [];
   let collapsed = new Set();
@@ -19,7 +19,6 @@
   let searchQuery = "";
   let hits = [];
   let sidebarOpen = false;
-  let preview = false;
   let showNew = false;
   let newKind = "note";
   let newName = "";
@@ -29,12 +28,38 @@
   let searchTimer;
   let saveTimer;
   let fileInput;
-  let editor;
+  let editorRef;
+  let editorComp = null;
+  let editorPromise = null;
   let searchEl;
 
-  $: previewHtml = preview ? DOMPurify.sanitize(marked.parse(content)) : "";
+  function ensureEditor() {
+    if (!editorPromise) {
+      editorPromise = import("./Editor.svelte").then((m) => {
+        editorComp = m.default;
+        return m.default;
+      });
+    }
+  }
+  $: if (current) ensureEditor();
+
   $: title = current ? current.split("/").pop().replace(/\.md$/, "") : "nonote";
+  $: crumbs = current
+    ? current
+        .split("/")
+        .filter(Boolean)
+        .map((part, i) => ({
+          label: part.replace(/\.md$/, ""),
+          space: i === 0 && spaces.some((s) => s.name === part) ? part : null,
+        }))
+    : [];
   const PASS_TYPE = "pass" + "word";
+
+  function switchToSpace(name) {
+    if (name === activeSpace) return;
+    activeSpace = name;
+    switchSpace();
+  }
 
   function jsonBody(obj) {
     return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) };
@@ -68,6 +93,8 @@
     try {
       status = await fetch("/api/status").then((r) => r.json());
     } catch {}
+    spaces = status.spaces || [];
+    activeSpace = localStorage.getItem("nonote.space") || (spaces[0] && spaces[0].name) || "";
     if (status.locked) {
       needLogin = true;
       return;
@@ -79,23 +106,53 @@
     }
   }
 
+  function rebuild() {
+    const roots = [];
+    for (const n of tree) {
+      if (n.kind === "space") {
+        if (n.name === activeSpace) roots.push(...(n.children || []));
+      } else {
+        roots.push(n);
+      }
+    }
+    const out = [];
+    const walk = (nodes, depth) => {
+      for (const n of nodes) {
+        out.push({ ...n, depth });
+        if ((n.kind === "dir" || n.kind === "space") && !collapsed.has(n.path)) walk(n.children || [], depth + 1);
+      }
+    };
+    walk(roots, 0);
+    flat = out;
+  }
+
+  function switchSpace() {
+    localStorage.setItem("nonote.space", activeSpace);
+    rebuild();
+    const indexNode = flat.find((n) => n.kind === "note" && /(^|\/)index\.md$/i.test(n.path));
+    const target = indexNode ? indexNode.path : `${activeSpace}/index.md`;
+    openNote(target, true).catch(() => {
+      const first = flat.find((n) => n.kind === "note");
+      if (first) openNote(first.path, true);
+      else {
+        current = "";
+        content = "";
+      }
+    });
+  }
+
+  function withSpace(path) {
+    if (spaces.length <= 1) return path;
+    const first = path.split("/")[0];
+    if (spaces.some((s) => s.name === first)) return path;
+    return `${activeSpace}/${path}`;
+  }
+
   async function loadTree() {
     tree = await api("/api/tree");
     rebuild();
     needLogin = false;
     route();
-  }
-
-  function rebuild() {
-    const out = [];
-    const walk = (nodes, depth) => {
-      for (const n of nodes) {
-        out.push({ ...n, depth });
-        if (n.kind === "dir" && !collapsed.has(n.path)) walk(n.children || [], depth + 1);
-      }
-    };
-    walk(tree, 0);
-    flat = out;
   }
 
   function toggle(path) {
@@ -110,11 +167,13 @@
     if (m) {
       openNote(decodeURIComponent(m[1]), false);
     } else if (!current) {
-      openNote("index.md", false).catch(() => {});
+      const fallback = status.default_note || (spaces.length > 1 ? `${activeSpace}/index.md` : "index.md");
+      openNote(fallback, false).catch(() => {});
     }
   }
 
   async function openNote(path, updateHash = true) {
+    path = withSpace(path);
     if (dirty) await save();
     try {
       const r = await api("/api/note?path=" + encodeURIComponent(path));
@@ -125,7 +184,7 @@
       if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(r.path));
       sidebarOpen = false;
       await tick();
-      if (editor) editor.focus();
+      if (editorRef) editorRef.focus();
     } catch (e) {
       if (e.message !== "login required") {
         toastMsg(e.message);
@@ -173,7 +232,7 @@
     const name = newName.trim();
     if (!name) return;
     const dir = current && current.includes("/") ? current.slice(0, current.lastIndexOf("/")) : "";
-    let path = name.includes("/") ? name : dir ? `${dir}/${name}` : name;
+    let path = name.includes("/") ? name : dir ? `${dir}/${name}` : spaces.length > 1 ? `${activeSpace}/${name}` : name;
     if (newKind === "note" && !path.endsWith(".md")) path += ".md";
     try {
       if (newKind === "note") {
@@ -222,19 +281,12 @@
   }
 
   function insertAtCursor(text) {
-    if (editor) {
-      const start = editor.selectionStart;
-      const end = editor.selectionEnd;
-      content = content.slice(0, start) + text + content.slice(end);
-      dirty = true;
-      tick().then(() => {
-        editor.selectionStart = editor.selectionEnd = start + text.length;
-        editor.focus();
-      });
+    if (editorRef) {
+      editorRef.insert(text);
     } else {
       content += text;
-      dirty = true;
     }
+    dirty = true;
     scheduleSave();
   }
 
@@ -323,6 +375,16 @@
       <button class="icon-btn" title="新建文件夹" on:click={() => openNew("dir")}><Icon name="folder" /></button>
     </div>
 
+    {#if spaces.length > 1}
+      <div class="spaces">
+        <select bind:value={activeSpace} on:change={switchSpace} aria-label="切换 space">
+          {#each spaces as s (s.name)}
+            <option value={s.name}>{s.name}{s.read_only ? " · 只读" : ""}</option>
+          {/each}
+        </select>
+      </div>
+    {/if}
+
     <div class="search-wrap">
       <div class="field">
         <Icon name="search" size={14} />
@@ -368,36 +430,44 @@
     <div class="side-foot">
       <span>{status.notes} notes</span>
       <span class="grow"></span>
-      <button class="icon-btn" title="退出登录" on:click={logout}><Icon name="x" size={14} /></button>
+      {#if status.auth !== "none"}
+        <button class="icon-btn" title="退出登录" on:click={logout}><Icon name="x" size={14} /></button>
+      {/if}
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
       <button class="icon-btn menu-btn" title="目录" on:click={() => (sidebarOpen = true)}><Icon name="menu" /></button>
-      <div class="title">
-        {title}{#if dirty}<span class="meta"> · 未保存</span>{:else if saving}<span class="meta"> · 保存中</span>{/if}
+      <div class="title crumbs">
+        {#each crumbs as c, i}
+          {#if i > 0}<span class="sep">/</span>{/if}
+          {#if c.space}
+            <button class="crumb" on:click={() => switchToSpace(c.space)}>{c.label}</button>
+          {:else}
+            <span class="crumb static">{c.label}</span>
+          {/if}
+        {/each}
+        {#if dirty}<span class="meta"> · 未保存</span>{:else if saving}<span class="meta"> · 保存中</span>{/if}
       </div>
-      <button class="icon-btn" title="预览" on:click={() => (preview = !preview)}><Icon name="eye" /></button>
       <button class="icon-btn" title="上传附件" on:click={() => fileInput.click()}><Icon name="upload" /></button>
       <button class="icon-btn danger" title="删除" on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
     </header>
 
     {#if current}
-      {#if preview}
-        <div class="preview">{@html previewHtml}</div>
+      {#if editorComp}
+        <svelte:component
+          this={editorComp}
+          bind:this={editorRef}
+          value={content}
+          onChange={(v) => {
+            content = v;
+            onInput();
+          }}
+        />
       {:else}
-        <div class="editor-wrap">
-          <textarea
-            class="editor"
-            bind:this={editor}
-            bind:value={content}
-            on:input={onInput}
-            spellcheck="false"
-            placeholder="开始写…"
-          ></textarea>
-        </div>
+        <div class="empty">加载编辑器…</div>
       {/if}
     {:else}
       <div class="empty">

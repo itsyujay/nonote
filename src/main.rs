@@ -58,6 +58,20 @@ enum Command {
     Hash { passphrase: String },
     /// Print the MCP token for this vault.
     Token { root: PathBuf },
+    /// Add a space (folder) to an existing vault.
+    SpaceAdd {
+        root: PathBuf,
+        name: String,
+        path: String,
+        #[arg(long)]
+        encrypt: bool,
+        #[arg(long)]
+        read_only: bool,
+        #[arg(long, env = "NONOTE_PASSPHRASE")]
+        passphrase: Option<String>,
+    },
+    /// List the spaces in a vault.
+    SpaceList { root: PathBuf },
 }
 
 fn main() {
@@ -85,6 +99,15 @@ fn main() {
                 println!("{}", path.display());
             })
             .map_err(|e| e.to_string()),
+        Command::SpaceAdd {
+            root,
+            name,
+            path,
+            encrypt,
+            read_only,
+            passphrase,
+        } => cmd_space_add(root, name, path, encrypt, read_only, passphrase),
+        Command::SpaceList { root } => cmd_space_list(root),
     };
     if let Err(e) = result {
         eprintln!("error: {e}");
@@ -132,10 +155,52 @@ fn cmd_init(
     }
     let token_path = root.join(config::NONOTE_DIR).join("mcp-token.txt");
     std::fs::write(&token_path, &cfg.mcp_token).map_err(|e| e.to_string())?;
+    if encrypt {
+        let vault = Vault::new(&cfg, &root).map_err(|e| e.to_string())?;
+        vault.unlock(&pass, &cfg).map_err(|e| e.to_string())?;
+        let n = vault.encrypt_space("notes").map_err(|e| e.to_string())?;
+        if n > 0 {
+            println!("encrypted {n} existing files");
+        }
+    }
     println!("vault: {}", root.display());
     println!("encrypted: {encrypt}");
     println!("auth: {auth}");
     println!("mcp token: {}", token_path.display());
+    Ok(())
+}
+
+fn cmd_space_add(
+    root: PathBuf,
+    name: String,
+    path: String,
+    encrypt: bool,
+    read_only: bool,
+    passphrase: Option<String>,
+) -> Result<(), String> {
+    let mut cfg = Config::load(&root).map_err(|e| e.to_string())?;
+    cfg.add_space(&name, &path, encrypt, read_only)
+        .map_err(|e| e.to_string())?;
+    cfg.save(&root).map_err(|e| e.to_string())?;
+    if encrypt {
+        let pass = passphrase.ok_or("passphrase required to encrypt a space")?;
+        let vault = Vault::new(&cfg, &root).map_err(|e| e.to_string())?;
+        vault.unlock(&pass, &cfg).map_err(|e| e.to_string())?;
+        let n = vault.encrypt_space(&name).map_err(|e| e.to_string())?;
+        println!("encrypted {n} existing files in {name}");
+    }
+    println!("space added: {name} -> {path}");
+    Ok(())
+}
+
+fn cmd_space_list(root: PathBuf) -> Result<(), String> {
+    let cfg = Config::load(&root).map_err(|e| e.to_string())?;
+    for s in &cfg.spaces {
+        println!(
+            "{}\t{}\tencrypted={}\tread_only={}",
+            s.name, s.path, s.encrypted, s.read_only
+        );
+    }
     Ok(())
 }
 
@@ -146,7 +211,7 @@ fn cmd_serve(
     passphrase: Option<String>,
 ) -> Result<(), String> {
     let cfg = Config::load(&root).map_err(|e| e.to_string())?;
-    let vault = Arc::new(Vault::new(root.clone(), cfg.encrypted).map_err(|e| e.to_string())?);
+    let vault = Arc::new(Vault::new(&cfg, &root).map_err(|e| e.to_string())?);
     if cfg.encrypted {
         if let Some(pass) = &passphrase {
             vault.unlock(pass, &cfg).map_err(|e| e.to_string())?;
