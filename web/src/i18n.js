@@ -53,6 +53,10 @@ export const messages = {
     "rename.title": "重命名笔记",
     "rename.hint": "扩展名会自动保留；输入 文件夹/名字 可一并移动。",
     "rename.save": "保存",
+    "capture.placeholder": "随手记… 回车存到今日",
+    "capture.openToday": "打开今日笔记",
+    "capture.saved": "已记到今日",
+    "capture.failed": "没存上：{0}",
     "confirm.delete": "删除 {0}？",
   },
   en: {
@@ -109,6 +113,10 @@ export const messages = {
     "rename.title": "Rename note",
     "rename.hint": "The .md extension is kept; type folder/name to move it too.",
     "rename.save": "Save",
+    "capture.placeholder": "Quick note… Enter saves to today",
+    "capture.openToday": "Open today's note",
+    "capture.saved": "Saved to today",
+    "capture.failed": "Could not save: {0}",
     "confirm.delete": "Delete {0}?",
   },
 };

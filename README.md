@@ -13,6 +13,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Real folder tree** — create, nest, move and delete folders and notes.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
+- **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; `POST /api/today` and `POST /api/capture` do the same over HTTP.
 - **Attachments** — upload files from the UI or API and reference them from notes.
 
 ![nonote](docs/desktop.png)
@@ -153,6 +154,8 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `POST` | `/api/mkdir` | Create a folder |
 | `POST` | `/api/move` | Move/rename |
 | `POST` | `/api/delete` | Move to trash |
+| `POST` | `/api/today` | Open (create if missing) today's daily note |
+| `POST` | `/api/capture` | Append `{"text"}` to today's note |
 | `POST` | `/api/upload` | Multipart upload (`file`) |
 | `GET` | `/files/<path>` | Download an attachment |
 | `POST` | `/capture` | PWA share target (`title`, `text`, `url`) |
@@ -206,7 +209,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 29.5 KB gzip |
+| Initial JS | 30.0 KB gzip |
 | Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -217,7 +220,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 29.5 KB |
+| Initial JS (gzip) | 32 KB | 30.0 KB |
 | Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |

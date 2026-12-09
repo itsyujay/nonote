@@ -118,6 +118,20 @@ button { cursor: pointer; }
 }
 .search-wrap input::placeholder { color: var(--faint); }
 
+.capture-wrap { padding: 0 12px 10px; }
+.capture-wrap .field {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 9px; padding: 0 5px 0 10px; height: 36px;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+.capture-wrap .field:focus-within { border-color: var(--accent); background: var(--bg); }
+.capture-wrap input {
+  flex: 1; border: 0; background: transparent; outline: none; min-width: 0; font-size: 13.5px;
+}
+.capture-wrap input::placeholder { color: var(--faint); }
+.capture-wrap .icon-btn { width: 26px; height: 26px; }
+
 .tree { flex: 1; overflow: auto; padding: 2px 8px 14px; }
 .row {
   display: flex; align-items: center; gap: 7px; width: 100%;

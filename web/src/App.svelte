@@ -20,6 +20,9 @@
   let authError = "";
   let searchQuery = "";
   let hits = [];
+  let captureText = "";
+  let capturing = false;
+  let captureEl;
   let sidebarOpen = false;
   let showNew = false;
   let newKind = "note";
@@ -507,6 +510,51 @@
     openNote(h.path, true);
   }
 
+  async function reloadTreeQuietly() {
+    skipRoute = true;
+    try {
+      await loadTree();
+    } finally {
+      skipRoute = false;
+    }
+  }
+
+  async function submitCapture() {
+    const text = captureText.trim();
+    if (!text || capturing) return;
+    capturing = true;
+    try {
+      const r = await api("/api/capture", { method: "POST", ...jsonBody({ text }) });
+      captureText = "";
+      toastMsg(t("capture.saved"));
+      noteCache.delete(r.path);
+      await reloadTreeQuietly();
+      try {
+        const note = await api("/api/note?path=" + encodeURIComponent(r.path));
+        rememberNote(note.path, note.content);
+        if (current === note.path && !dirty) {
+          content = note.content;
+          savedContent = note.content;
+        }
+      } catch {}
+    } catch (e) {
+      toastMsg(t("capture.failed", e.message));
+    } finally {
+      capturing = false;
+      tick().then(() => captureEl && captureEl.focus());
+    }
+  }
+
+  async function openToday() {
+    try {
+      const r = await api("/api/today", { method: "POST", ...jsonBody({}) });
+      await reloadTreeQuietly();
+      await openNote(r.path);
+    } catch (e) {
+      toastMsg(e.message);
+    }
+  }
+
   function openWiki(name) {
     const want = (name || "").trim().replace(/\.md$/i, "").toLowerCase();
     if (!want) return;
@@ -644,6 +692,29 @@
           {/each}
         </div>
       {/if}
+    </div>
+
+    <div class="capture-wrap">
+      <div class="field">
+        <Icon name="pencil" size={14} />
+        <input
+          bind:this={captureEl}
+          bind:value={captureText}
+          placeholder={t("capture.placeholder")}
+          on:keydown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              submitCapture();
+            } else if (e.key === "Escape") {
+              captureText = "";
+              e.currentTarget.blur();
+            }
+          }}
+        />
+        <button class="icon-btn" title={t("capture.openToday")} on:click={openToday}>
+          <Icon name="calendar" size={15} />
+        </button>
+      </div>
     </div>
 
     <div class="tree">

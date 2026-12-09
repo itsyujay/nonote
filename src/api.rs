@@ -30,6 +30,8 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/mkdir", post(mkdir))
         .route("/api/move", post(move_path))
         .route("/api/delete", post(delete_path))
+        .route("/api/today", post(today_note))
+        .route("/api/capture", post(capture_text))
         .route("/api/search", get(search))
         .route("/api/render", get(render_note))
         .route("/api/upload", post(upload))
@@ -232,6 +234,56 @@ async fn delete_path(
     state.vault.delete(&body.path)?;
     state.reindex();
     Ok(Json(json!({ "ok": true })))
+}
+
+fn ensure_today(state: &AppState) -> Result<String, AppError> {
+    let space = state
+        .vault
+        .daily_space_name()
+        .ok_or_else(|| AppError::BadRequest("no writable space".into()))?;
+    let date = chrono::Local::now().format("%Y-%m-%d");
+    let path = format!("{space}/Journal/{date}.md");
+    match state.vault.read_note(&path) {
+        Ok(_) => {}
+        Err(AppError::NotFound(_)) => {
+            state.vault.write_note(&path, &format!("# {date}\n"))?;
+            state.reindex();
+        }
+        Err(e) => return Err(e),
+    }
+    Ok(path)
+}
+
+async fn today_note(State(state): State<Arc<AppState>>) -> Result<Json<Value>, AppError> {
+    let path = ensure_today(&state)?;
+    Ok(Json(json!({ "path": path })))
+}
+
+#[derive(Deserialize)]
+struct CaptureTextBody {
+    text: String,
+}
+
+async fn capture_text(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<CaptureTextBody>,
+) -> Result<Json<Value>, AppError> {
+    let path = ensure_today(&state)?;
+    let time = chrono::Local::now().format("%H:%M");
+    let block = body
+        .text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(|line| format!("- {time} {line}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    if block.is_empty() {
+        return Err(AppError::BadRequest("text is required".into()));
+    }
+    state.vault.append_block(&path, &block)?;
+    state.reindex();
+    Ok(Json(json!({ "ok": true, "path": path })))
 }
 
 #[derive(Deserialize)]

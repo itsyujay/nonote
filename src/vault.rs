@@ -80,6 +80,15 @@ impl Vault {
             .map(|s| s.name.clone())
     }
 
+    /// Space that holds daily notes: a writable "notes" space when present.
+    pub fn daily_space_name(&self) -> Option<String> {
+        self.spaces
+            .iter()
+            .find(|s| !s.read_only && s.name == "notes")
+            .or_else(|| self.spaces.iter().find(|s| !s.read_only))
+            .map(|s| s.name.clone())
+    }
+
     pub fn default_note(&self) -> Option<String> {
         self.first_note()
     }
@@ -244,6 +253,38 @@ impl Vault {
         }
         let content = content.strip_prefix('\u{feff}').unwrap_or(content);
         self.write_bytes(rel, content.as_bytes())
+    }
+
+    /// Append a Markdown block to a note (creating it when missing).
+    /// Consecutive bullet blocks are kept in one list.
+    pub fn append_block(&self, rel: &str, block: &str) -> Result<(), AppError> {
+        let block = block.trim_end();
+        if block.trim().is_empty() {
+            return Err(AppError::BadRequest("nothing to append".into()));
+        }
+        let mut text = match self.read_note(rel) {
+            Ok(text) => text,
+            Err(AppError::NotFound(_)) => String::new(),
+            Err(e) => return Err(e),
+        };
+        while text.ends_with('\n') {
+            text.pop();
+        }
+        if !text.is_empty() {
+            let ends_bullet = text
+                .rsplit('\n')
+                .next()
+                .map(|line| line.trim_start().starts_with("- "))
+                .unwrap_or(false);
+            if ends_bullet && block.starts_with("- ") {
+                text.push('\n');
+            } else {
+                text.push_str("\n\n");
+            }
+        }
+        text.push_str(block);
+        text.push('\n');
+        self.write_note(rel, &text)
     }
 
     pub fn tree(&self) -> Result<Vec<Node>, AppError> {
@@ -740,6 +781,24 @@ mod tests {
         let raw = std::fs::read(v.abs("notes/a/b.md").unwrap()).unwrap();
         assert!(!raw.windows(6).any(|w| w == b"secret"));
         assert_eq!(v.read_note("notes/a/b.md").unwrap(), "secret");
+    }
+
+    #[test]
+    fn append_block_keeps_one_list() {
+        let dir = TempDir::new().unwrap();
+        let cfg = cfg_one(dir.path(), true);
+        let v = Vault::new(&cfg, dir.path()).unwrap();
+        v.unlock("test-pass-123", &cfg).unwrap();
+        v.write_note("notes/Journal/day.md", "# day\n").unwrap();
+        v.append_block("notes/Journal/day.md", "- 09:00 a").unwrap();
+        v.append_block("notes/Journal/day.md", "- 09:01 b\n- 09:01 c").unwrap();
+        assert_eq!(
+            v.read_note("notes/Journal/day.md").unwrap(),
+            "# day\n\n- 09:00 a\n- 09:01 b\n- 09:01 c\n"
+        );
+        v.append_block("notes/Journal/new.md", "plain").unwrap();
+        assert_eq!(v.read_note("notes/Journal/new.md").unwrap(), "plain\n");
+        assert!(v.append_block("notes/Journal/day.md", "  ").is_err());
     }
 
     #[test]
