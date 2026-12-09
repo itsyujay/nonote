@@ -20,6 +20,9 @@
   let authError = "";
   let searchQuery = "";
   let hits = [];
+  let hitIndex = -1;
+  let backlinks = [];
+  let backlinksPath = "";
   let captureText = "";
   let capturing = false;
   let captureEl;
@@ -275,6 +278,7 @@
       prefetchAround(path);
       refreshNote(path, cached.at);
       syncMeta();
+      loadBacklinks(path);
       tick().then(() => {
         if (editorRef) editorRef.focus();
       });
@@ -292,6 +296,7 @@
       sidebarOpen = false;
       prefetchAround(r.path);
       syncMeta();
+      loadBacklinks(r.path);
       await tick();
       if (editorRef) editorRef.focus();
     } catch (e) {
@@ -416,7 +421,10 @@
     if (m.rev !== lastRev) {
       const first = lastRev === null;
       lastRev = m.rev;
-      if (!first && !self) reloadTreeQuietly();
+      if (!first && !self) {
+        reloadTreeQuietly();
+        loadBacklinks(current);
+      }
     }
     const prev = lastMeta;
     lastMeta = m;
@@ -431,6 +439,7 @@
         dirty = false;
         toastMsg(t("note.updated"));
       }
+      loadBacklinks(m.path);
     } catch {}
   }
 
@@ -522,6 +531,8 @@
       content = "";
       savedContent = "";
       dirty = false;
+      backlinks = [];
+      backlinksPath = "";
       await loadTree();
       toastMsg(t("toast.deleted"));
     } catch (e) {
@@ -555,6 +566,7 @@
   }
 
   function onSearchInput() {
+    hitIndex = -1;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(doSearch, 220);
   }
@@ -562,19 +574,89 @@
   async function doSearch() {
     if (!searchQuery.trim()) {
       hits = [];
+      hitIndex = -1;
       return;
     }
     try {
       const r = await api("/api/search?q=" + encodeURIComponent(searchQuery));
       hits = r.hits || [];
+      hitIndex = hits.length ? 0 : -1;
     } catch {
       hits = [];
+      hitIndex = -1;
+    }
+  }
+
+  function scrollToHit() {
+    const el = document.querySelectorAll(".hits .hit")[hitIndex];
+    if (el) el.scrollIntoView({ block: "nearest" });
+  }
+
+  function onSearchKey(e) {
+    if (e.key === "ArrowDown" && hits.length) {
+      e.preventDefault();
+      hitIndex = hitIndex + 1 >= hits.length ? 0 : hitIndex + 1;
+      scrollToHit();
+    } else if (e.key === "ArrowUp" && hits.length) {
+      e.preventDefault();
+      hitIndex = hitIndex <= 0 ? hits.length - 1 : hitIndex - 1;
+      scrollToHit();
+    } else if (e.key === "Enter") {
+      const hit = hits[hitIndex >= 0 ? hitIndex : 0];
+      if (hit) {
+        e.preventDefault();
+        pickHit(hit);
+      }
+    } else if (e.key === "Escape") {
+      searchQuery = "";
+      hits = [];
+      hitIndex = -1;
+      e.currentTarget.blur();
+    }
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function highlight(text, query) {
+    const safe = escapeHtml(text || "");
+    const terms = (query || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    if (!terms.length) return safe;
+    return safe.replace(new RegExp(`(${terms.join("|")})`, "gi"), "<mark>$1</mark>");
+  }
+
+  async function loadBacklinks(path) {
+    if (!path) {
+      backlinks = [];
+      return;
+    }
+    try {
+      const list = await api("/api/backlinks?path=" + encodeURIComponent(path));
+      if (current === path) {
+        backlinks = Array.isArray(list) ? list : [];
+        backlinksPath = path;
+      }
+    } catch {
+      if (current === path) {
+        backlinks = [];
+        backlinksPath = path;
+      }
     }
   }
 
   function pickHit(h) {
     searchQuery = "";
     hits = [];
+    hitIndex = -1;
     openNote(h.path, true);
   }
 
@@ -624,7 +706,7 @@
     }
   }
 
-  function openWiki(name) {
+  async function openWiki(name) {
     const want = (name || "").trim().replace(/\.md$/i, "").toLowerCase();
     if (!want) return;
     const stem = (n) => n.name.replace(/\.md$/i, "").toLowerCase();
@@ -648,7 +730,30 @@
       elsewhere.find((n) => stem(n) === want) ||
       elsewhere.find((n) => n.path.toLowerCase().endsWith("/" + want + ".md"));
     if (!hit) {
-      toastMsg(t("toast.wikiMissing", name));
+      const clean = (name || "")
+        .trim()
+        .replace(/\.md$/i, "")
+        .replace(/[\\/]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean || clean === "." || clean === ".." || clean.length > 80) {
+        toastMsg(t("toast.wikiMissing", name));
+        return;
+      }
+      const dir = current && current.includes("/") ? current.slice(0, current.lastIndexOf("/")) : "";
+      const path = withSpace(dir ? `${dir}/${clean}.md` : `${clean}.md`);
+      try {
+        await api("/api/note", {
+          method: "PUT",
+          ...jsonBody({ path, content: `# ${clean}\n` }),
+        });
+        markSelfWrite();
+        await reloadTreeQuietly();
+        toastMsg(t("toast.wikiCreated", clean));
+        await openNote(path);
+      } catch (e) {
+        toastMsg(e.message);
+      }
       return;
     }
     const space = hit.path.split("/")[0];
@@ -753,17 +858,23 @@
           bind:this={searchEl}
           bind:value={searchQuery}
           on:input={onSearchInput}
+          on:keydown={onSearchKey}
           on:focus={doSearch}
           placeholder={t("app.search")}
         />
       </div>
       {#if hits.length}
         <div class="hits">
-          {#each hits as h (h.path)}
-            <button class="hit" on:click={() => pickHit(h)} on:mouseenter={() => hoverPrefetch(h.path)}>
-              <div class="h-path">{h.path}</div>
-              <div class="h-title">{h.title}</div>
-              <div class="h-snip">{h.snippet}</div>
+          {#each hits as h, i (h.path)}
+            <button
+              class="hit"
+              class:active={i === hitIndex}
+              on:click={() => pickHit(h)}
+              on:mouseenter={() => { hitIndex = i; hoverPrefetch(h.path); }}
+            >
+              <div class="h-path">{@html highlight(h.path, searchQuery)}</div>
+              <div class="h-title">{@html highlight(h.title, searchQuery)}</div>
+              <div class="h-snip">{@html highlight(h.snippet, searchQuery)}</div>
             </button>
           {/each}
         </div>
@@ -812,6 +923,23 @@
         </button>
       {/each}
     </div>
+
+    {#if backlinks.length && backlinksPath === current}
+      <div class="backlinks">
+        <div class="backlinks-head">
+          <span>{t("backlinks.title")}</span>
+          <span>{backlinks.length}</span>
+        </div>
+        <div class="backlinks-list">
+          {#each backlinks as b (b.path)}
+            <button class="backlink" title={b.path} on:click={() => openNote(b.path)}>
+              <span class="bl-title">{b.title}</span>
+              <span class="bl-path">{b.path.split("/").slice(1, -1).join(" / ")}</span>
+            </button>
+          {/each}
+        </div>
+      </div>
+    {/if}
 
     <div class="side-foot">
       <span>{status.notes} {t("app.notes")}</span>

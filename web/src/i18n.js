@@ -58,6 +58,8 @@ export const messages = {
     "capture.saved": "已记到今日",
     "capture.failed": "没存上：{0}",
     "note.updated": "笔记在别处被更新，已刷新",
+    "backlinks.title": "链接到这篇",
+    "toast.wikiCreated": "已新建「{0}」",
     "confirm.delete": "删除 {0}？",
   },
   en: {
@@ -119,6 +121,8 @@ export const messages = {
     "capture.saved": "Saved to today",
     "capture.failed": "Could not save: {0}",
     "note.updated": "Note changed elsewhere — refreshed",
+    "backlinks.title": "Linked here",
+    "toast.wikiCreated": "Created “{0}”",
     "confirm.delete": "Delete {0}?",
   },
 };

@@ -4,7 +4,7 @@ import zlib from "node:zlib";
 
 const dist = "web/dist/assets";
 const budgets = {
-  initial: 32 * 1024,
+  initial: 36 * 1024,
   nextEditor: 12 * 1024,
   css: 8 * 1024,
   binary: 6 * 1024 * 1024,

@@ -36,6 +36,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/meta", get(note_meta))
         .route("/api/append", post(append_note))
         .route("/api/edit", post(edit_note))
+        .route("/api/backlinks", get(backlinks))
         .route("/api/render", get(render_note))
         .route("/api/upload", post(upload))
         .route("/api/attachments", get(attachments))
@@ -340,6 +341,96 @@ async fn edit_note(
         .replace_in_note(&body.path, &body.old, &body.new, body.all)?;
     state.reindex();
     Ok(Json(json!({ "ok": true, "path": body.path, "replacements": count })))
+}
+
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn percent_decode(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push(hi * 16 + lo);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn hash_link_targets(content: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = content;
+    while let Some(pos) = rest.find("#/note/") {
+        rest = &rest[pos + 7..];
+        let end = rest
+            .find(|c: char| {
+                c.is_whitespace() || matches!(c, ')' | '"' | '\'' | '<' | '>' | ']')
+            })
+            .unwrap_or(rest.len());
+        out.push(percent_decode(&rest[..end]).to_lowercase());
+        rest = &rest[end..];
+    }
+    out
+}
+
+async fn backlinks(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<MetaQuery>,
+) -> Result<Json<Value>, AppError> {
+    let target = q.path.trim().trim_start_matches('/').to_string();
+    let target_inner = target.trim_end_matches(".md").to_lowercase();
+    let stem = target_inner.rsplit('/').next().unwrap_or("").to_string();
+    let needles = [
+        format!("[[{stem}]]"),
+        format!("[[{stem}|"),
+        format!("[[{target_inner}]]"),
+        format!("[[{target_inner}|"),
+    ];
+    let mut out: Vec<(String, String)> = Vec::new();
+    for (path, content) in state.vault.all_notes()? {
+        if path == target {
+            continue;
+        }
+        let lower = content.to_lowercase();
+        let mut hit = needles.iter().any(|n| lower.contains(n));
+        if !hit {
+            hit = hash_link_targets(&content)
+                .iter()
+                .any(|t| t == &target.to_lowercase());
+        }
+        if hit {
+            let title = content
+                .lines()
+                .find_map(|l| l.strip_prefix("# ").map(|s| s.trim().to_string()))
+                .unwrap_or_else(|| {
+                    path.rsplit('/')
+                        .next()
+                        .unwrap_or(&path)
+                        .trim_end_matches(".md")
+                        .to_string()
+                });
+            out.push((path, title));
+        }
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    let list: Vec<Value> = out
+        .into_iter()
+        .map(|(path, title)| json!({ "path": path, "title": title }))
+        .collect();
+    Ok(Json(json!(list)))
 }
 
 #[derive(Deserialize)]

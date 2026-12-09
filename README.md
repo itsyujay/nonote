@@ -5,7 +5,7 @@ Fast, file-first, encrypted notes — with a built-in MCP endpoint.
 nonote is a single Rust binary that serves a folder of plain Markdown files as a web app. Folders are folders, notes are `.md` files, and agents can read or write them through the filesystem or the built-in MCP server. Encryption is at rest, so the disk and backups hold ciphertext while the unlocked server still supports search and agent access.
 
 - **File-first** — no database for content. Point it at any folder of Markdown.
-- **Fast** — server-rendered shell, ~30 KB gzip initial JS, in-memory search, one binary.
+- **Fast** — server-rendered shell, ~31 KB gzip initial JS, in-memory search, one binary.
 - **Instant switching** — note bodies are cached in memory and prefetched on hover and around the open note, so switching is usually a repaint, not a request.
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
 - **Self-built editor** — our own block parser + contenteditable; 7.2 KB gzip, no editor framework.
@@ -13,6 +13,8 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Real folder tree** — create, nest, move and delete folders and notes.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `append_note`, `edit_note`, `search_notes`, `move_path`, `create_folder`, `delete_path`, `list_attachments`.
 - **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move.
+- **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.
+- **Search** — full-text with highlighted hits, ↑/↓ and Enter to pick, Ctrl/Cmd+K to focus.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
 - **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; `POST /api/today` and `POST /api/capture` do the same over HTTP.
 - **Attachments** — upload files from the UI or API and reference them from notes.
@@ -155,6 +157,7 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `GET` | `/api/note?path=...` | Read a note (`notes/index.md`, `memory/...`) |
 | `PUT` | `/api/note` | Write a note (`{"path","content"}`) |
 | `GET` | `/api/search?q=...` | Search |
+| `GET` | `/api/backlinks?path=...` | Notes linking to a note |
 | `GET` | `/api/meta?path=...` | mtime, size and vault revision for change detection |
 | `POST` | `/api/append` | Append `{"path","text"}` |
 | `POST` | `/api/edit` | Replace `{"path","old","new","all"}` |
@@ -216,7 +219,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 29.7 KB gzip |
+| Initial JS | 30.6 KB gzip |
 | Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -227,7 +230,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 29.7 KB |
+| Initial JS (gzip) | 36 KB | 30.6 KB |
 | Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |

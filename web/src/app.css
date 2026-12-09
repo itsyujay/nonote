@@ -299,10 +299,25 @@ button { cursor: pointer; }
   max-height: 60vh; overflow-y: auto; box-shadow: var(--shadow);
 }
 .hit { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 11px; }
-.hit:hover { background: var(--hover); }
+.hit:hover, .hit.active { background: var(--hover); }
 .hit .h-path { font-size: 11.5px; color: var(--faint); }
 .hit .h-title { font-size: 13px; margin-top: 1px; }
 .hit .h-snip { font-size: 11.5px; color: var(--muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hit mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+
+.backlinks { border-top: 1px solid var(--border); padding: 9px 12px 10px; max-height: 190px; overflow: auto; }
+.backlinks-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: var(--faint); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 5px;
+}
+.backlinks-list { display: flex; flex-direction: column; gap: 1px; }
+.backlink {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  border: 0; background: transparent; color: var(--text); text-align: left;
+  padding: 5px 6px; border-radius: 6px; font-size: 13px; width: 100%;
+}
+.backlink:hover { background: var(--hover); }
+.backlink .bl-path { color: var(--faint); font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 760px) {
   :root { --editor-pad: 18px; }

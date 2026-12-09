@@ -212,7 +212,8 @@ impl Vault {
             .root
             .join(inner.replace('/', std::path::MAIN_SEPARATOR_STR));
         if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)?;
+            std::fs::create_dir_all(parent)
+                .map_err(|e| AppError::Internal(format!("mkdir {parent:?}: {e}")))?;
             let canon_parent = std::fs::canonicalize(parent)?;
             if !canon_parent.starts_with(&s.root_canon) {
                 return Err(AppError::BadRequest("path escapes the space".into()));
@@ -228,11 +229,13 @@ impl Vault {
             std::process::id(),
             crate::config::hex(&crypto::random_bytes::<8>())
         ));
-        std::fs::write(&tmp, payload)?;
+        std::fs::write(&tmp, payload).map_err(|e| AppError::Internal(format!("write tmp: {e}")))?;
         if dest.exists() {
-            std::fs::remove_file(&dest)?;
+            std::fs::remove_file(&dest)
+                .map_err(|e| AppError::Internal(format!("remove {dest:?}: {e}")))?;
         }
-        std::fs::rename(&tmp, &dest)?;
+        std::fs::rename(&tmp, &dest)
+            .map_err(|e| AppError::Internal(format!("rename to {dest:?}: {e}")))?;
         Ok(())
     }
 
