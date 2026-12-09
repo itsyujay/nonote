@@ -1,0 +1,6 @@
+/target
+/web/node_modules
+/web/dist
+/dev-vault
+*.log
+.DS_Store

@@ -1,0 +1,45 @@
+<script>
+  export let name = "file";
+  export let size = 16;
+</script>
+
+<svg
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  {#if name === "chevron"}
+    <path d="m9 18 6-6-6-6" />
+  {:else if name === "plus"}
+    <path d="M5 12h14M12 5v14" />
+  {:else if name === "menu"}
+    <path d="M4 6h16M4 12h16M4 18h16" />
+  {:else if name === "search"}
+    <circle cx="11" cy="11" r="7" />
+    <path d="m21 21-4.3-4.3" />
+  {:else if name === "trash"}
+    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+  {:else if name === "eye"}
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  {:else if name === "upload"}
+    <path d="M12 16V4m0 0 4 4m-4-4-4 4M4 20h16" />
+  {:else if name === "folder"}
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+  {:else if name === "file"}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+    <path d="M14 2v6h6" />
+  {:else if name === "x"}
+    <path d="M18 6 6 18M6 6l12 12" />
+  {:else if name === "check"}
+    <path d="m5 12 5 5L20 7" />
+  {:else}
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+  {/if}
+</svg>

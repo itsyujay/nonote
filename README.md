@@ -1,0 +1,173 @@
+# nonote
+
+Fast, file-first, encrypted notes — with a built-in MCP endpoint.
+
+nonote is a single Rust binary that serves a folder of plain Markdown files as a web app. Folders are folders, notes are `.md` files, and agents can read or write them through the filesystem or the built-in MCP server. Encryption is at rest, so the disk and backups hold ciphertext while the unlocked server still supports search and agent access.
+
+- **File-first** — no database for content. Point it at any folder of Markdown.
+- **Fast** — server-rendered shell, tiny Svelte client (~48 KB gzip), in-memory search, one binary.
+- **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
+- **Real folder tree** — create, nest, move and delete folders and notes.
+- **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
+- **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
+- **Attachments** — upload files from the UI or API and reference them from notes.
+
+![nonote](docs/desktop.png)
+
+> Status: v0.1.0, early. Single-user, one vault per process. See [Security model](#security-model).
+
+## Quick start
+
+Build (Rust 1.85+; Node 22+ only for the bundled UI):
+
+```bash
+cargo build --release
+```
+
+Create a vault and run it:
+
+```bash
+./target/release/nonote init ~/notes --encrypt
+NONOTE_PASSPHRASE='your passphrase' ./target/release/nonote serve ~/notes --port 3032
+```
+
+Open <http://127.0.0.1:3032>. Without `NONOTE_PASSPHRASE`, the server starts locked and the web UI asks for the passphrase.
+
+`init` also writes the MCP token to `<vault>/.nonote/mcp-token.txt`.
+
+### Docker
+
+```bash
+docker build -t nonote .
+docker run --rm -v "$HOME/notes:/data" nonote init /data --encrypt --passphrase 'your passphrase'
+docker run --rm -p 3032:3032 -v "$HOME/notes:/data" \
+  -e NONOTE_PASSPHRASE='your passphrase' nonote serve /data --host 0.0.0.0
+```
+
+Or use `docker-compose.yml` after creating the vault once.
+
+## CLI
+
+```text
+nonote init <root> [--encrypt] [--passphrase <pass>] [--auth pass|none]
+nonote serve <root> [--host 127.0.0.1] [--port 3032] [--passphrase <pass>]
+nonote hash <passphrase>
+nonote token <root>
+```
+
+`--auth none` is for running behind Cloudflare Access, Tailscale, or another authenticating proxy. An encrypted vault still needs the passphrase once (or `NONOTE_PASSPHRASE`).
+
+## Storage layout
+
+```text
+vault/
+  index.md
+  inbox/
+  projects/
+    demo.md
+  attachments/
+  .nonote/
+    config.toml
+    mcp-token.txt
+    tmp/
+    trash/
+```
+
+- Notes are UTF-8 Markdown; folders are real directories.
+- Deletes move items to `.nonote/trash/` instead of removing them.
+- Writes are atomic (temp file + rename).
+- Hidden folders, `.git` and `.nonote` are excluded from the tree.
+- Paths are normalized and checked against the vault root (including symlink escapes).
+
+## Encryption model
+
+Encryption is **at rest**, not end-to-end:
+
+- A vault passphrase is stretched with Argon2id into a 256-bit key.
+- Each note and attachment is encrypted with ChaCha20-Poly1305.
+- The associated data is the vault-relative path, so ciphertext cannot be swapped between files.
+- The key lives in memory only while the vault is unlocked; it is never written to disk.
+- File and folder **names are not encrypted** — only contents. Do not put secrets in file names.
+- While unlocked, the HTTP API, search, and MCP expose plaintext to authenticated clients. This is what lets agents work; it does not protect against a compromised running server.
+
+Losing the passphrase means losing the contents. Back up the vault folder and keep the passphrase separately.
+
+## MCP
+
+The server exposes a Streamable HTTP MCP endpoint at `/mcp`:
+
+```bash
+curl -s http://127.0.0.1:3032/mcp \
+  -H "Authorization: Bearer $(cat ~/notes/.nonote/mcp-token.txt)" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Tools:
+
+| Tool | Purpose |
+|---|---|
+| `list_tree` | Folder tree as JSON |
+| `read_note` | Read a Markdown note |
+| `write_note` | Create or overwrite a note |
+| `search_notes` | Search paths and content |
+| `move_path` | Move or rename a note/folder |
+| `create_folder` | Create a folder |
+| `list_attachments` | List uploaded files |
+
+A logged-in session cookie is also accepted, which is handy for browser-based MCP clients.
+
+## HTTP API
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/status` | Version, lock state, note count |
+| `POST` | `/api/login` | Log in or unlock (`{"passphrase": "..."}`) |
+| `GET` | `/api/tree` | Folder tree |
+| `GET` | `/api/note?path=...` | Read a note |
+| `PUT` | `/api/note` | Write a note (`{"path","content"}`) |
+| `GET` | `/api/search?q=...` | Search |
+| `POST` | `/api/mkdir` | Create a folder |
+| `POST` | `/api/move` | Move/rename |
+| `POST` | `/api/delete` | Move to trash |
+| `POST` | `/api/upload` | Multipart upload (`file`) |
+| `GET` | `/files/<path>` | Download an attachment |
+| `POST` | `/capture` | PWA share target (`title`, `text`, `url`) |
+
+## Development
+
+```bash
+# UI
+cd web
+npm install
+npm run build        # writes web/dist, embedded by rust-embed
+
+# backend
+cargo test
+cargo run -- init /tmp/nonote-dev --auth none --passphrase dev-only
+cargo run -- serve /tmp/nonote-dev --port 3032
+```
+
+For UI work with hot reload, run `npm run dev` in `web/` and point the Vite proxy at a running nonote server on port 3032.
+
+## Performance targets
+
+- Cold page < 100 ms on localhost
+- Note switch < 50 ms
+- 10k-note search < 20 ms
+- Client JS < 60 KB gzip
+- Binary < 15 MB
+
+These are targets for the 0.1 line, not yet a published benchmark suite.
+
+## Security model
+
+- Single-user. Sessions are random 256-bit tokens held in memory and expire after 30 days; restarting the server logs everyone out.
+- The MCP token is a bearer credential with full vault access. Treat it like a root credential.
+- `--auth none` is only safe behind a trusted proxy or on a trusted LAN.
+- No CSRF tokens; the session cookie is `SameSite=Lax`, and the API requires JSON or a bearer token. Put nonote behind HTTPS in any public deployment.
+- No rate limiting yet. Add a reverse proxy for public exposure.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
