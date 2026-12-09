@@ -48,6 +48,7 @@ export const messages = {
     "new.create": "创建",
     "toast.deleted": "已删除",
     "toast.uploaded": "已上传",
+    "toast.wikiMissing": "找不到笔记「{0}」",
     "confirm.delete": "删除 {0}？",
   },
   en: {
@@ -99,6 +100,7 @@ export const messages = {
     "new.create": "Create",
     "toast.deleted": "Deleted",
     "toast.uploaded": "Uploaded",
+    "toast.wikiMissing": "Note not found: {0}",
     "confirm.delete": "Delete {0}?",
   },
 };

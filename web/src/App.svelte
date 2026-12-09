@@ -443,6 +443,42 @@
     openNote(h.path, true);
   }
 
+  function openWiki(name) {
+    const want = (name || "").trim().replace(/\.md$/i, "").toLowerCase();
+    if (!want) return;
+    const stem = (n) => n.name.replace(/\.md$/i, "").toLowerCase();
+    const dir = current && current.includes("/") ? current.slice(0, current.lastIndexOf("/")) : "";
+    const local = flat.filter((n) => n.kind === "note");
+    const elsewhere = [];
+    const visit = (nodes) => {
+      for (const n of nodes) {
+        if (n.kind === "note") {
+          if (!local.some((l) => l.path === n.path)) elsewhere.push(n);
+        } else if (n.children) {
+          visit(n.children);
+        }
+      }
+    };
+    visit(tree);
+    const hit =
+      (dir && local.find((n) => stem(n) === want && n.path.startsWith(dir + "/"))) ||
+      local.find((n) => stem(n) === want) ||
+      local.find((n) => n.path.toLowerCase().endsWith("/" + want + ".md")) ||
+      elsewhere.find((n) => stem(n) === want) ||
+      elsewhere.find((n) => n.path.toLowerCase().endsWith("/" + want + ".md"));
+    if (!hit) {
+      toastMsg(t("toast.wikiMissing", name));
+      return;
+    }
+    const space = hit.path.split("/")[0];
+    if (space !== activeSpace && spaces.some((s) => s.name === space)) {
+      activeSpace = space;
+      localStorage.setItem("nonote.space", activeSpace);
+      rebuild();
+    }
+    openNote(hit.path);
+  }
+
   async function submitAuth() {
     authError = "";
     try {
@@ -617,6 +653,7 @@
           source={sourceMode}
           space={activeSpace}
           onUpload={uploadImage}
+          onWiki={openWiki}
           onChange={(v) => {
             content = v;
             onInput();

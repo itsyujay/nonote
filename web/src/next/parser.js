@@ -13,7 +13,7 @@ export function inlineToHtml(text) {
   s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   s = s.replace(/~~([^~]+)~~/g, "<s>$1</s>");
   s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
-  s = s.replace(/\[\[([^\]]+)\]\]/g, '<span class="wikilink">$1</span>');
+  s = s.replace(/\[\[([^\]]+)\]\]/g, '<span class="wikilink" data-wiki="$1">$1</span>');
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
   return s;
 }

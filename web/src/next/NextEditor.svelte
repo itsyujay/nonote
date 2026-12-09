@@ -7,6 +7,7 @@
   export let source = false;
   export let space = "";
   export let onUpload = null;
+  export let onWiki = null;
 
   let root;
   let blocks = parse(value);
@@ -372,6 +373,25 @@
     focusBlock(image.id, "end");
   }
 
+  function handleClick(event) {
+    const wiki = event.target.closest && event.target.closest(".wikilink");
+    if (wiki) {
+      event.preventDefault();
+      if (onWiki) onWiki(wiki.dataset.wiki || wiki.textContent);
+      return;
+    }
+    const link = event.target.closest && event.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (!href) return;
+    event.preventDefault();
+    if (href.startsWith("#")) {
+      location.hash = href;
+    } else if (/^https?:/i.test(href)) {
+      window.open(href, "_blank", "noopener");
+    }
+  }
+
   async function handlePaste(event) {
     if (source) return;
     const file = imageFromDataTransfer(event.clipboardData);
@@ -661,7 +681,7 @@
   });
 </script>
 
-<div class="next-editor" bind:this={root} on:keydown={onRootKeydown} on:paste={handlePaste} on:copy={handleCopy} on:cut={handleCut} on:drop={handleDrop} on:dragover|preventDefault>
+<div class="next-editor" bind:this={root} on:keydown={onRootKeydown} on:click={handleClick} on:paste={handlePaste} on:copy={handleCopy} on:cut={handleCut} on:drop={handleDrop} on:dragover|preventDefault>
   {#if source}
     <textarea
       class="next-source"
