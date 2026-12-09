@@ -14,12 +14,73 @@
   let timer;
   let nid = 1;
   let expected = null;
+  let history = [];
+  let future = [];
+  let currentSnapshot = serialize(blocks);
+
+  function record() {
+    if (history[history.length - 1] !== currentSnapshot) {
+      history.push(currentSnapshot);
+      if (history.length > 100) history.shift();
+      future = [];
+    }
+  }
 
   function commit() {
+    record();
     const md = serialize(blocks);
     expected = md;
     lastEmitted = md;
+    currentSnapshot = md;
     onChange(md);
+  }
+
+  function applySnapshot(md) {
+    blocks = parse(md);
+    currentSnapshot = md;
+    expected = md;
+    lastEmitted = md;
+    onChange(md);
+    focusBlock(blocks[0] && blocks[0].id, "end");
+  }
+
+  function undo() {
+    if (!history.length) return;
+    future.push(currentSnapshot);
+    const md = history.pop();
+    applySnapshot(md);
+  }
+
+  function redo() {
+    if (!future.length) return;
+    history.push(currentSnapshot);
+    const md = future.pop();
+    applySnapshot(md);
+  }
+
+  function addRow(block) {
+    block.rows = [...block.rows, block.header.map(() => "")];
+    blocks = [...blocks];
+    commit();
+  }
+
+  function addColumn(block) {
+    block.header = [...block.header, ""];
+    block.align = [...(block.align || []), "---"];
+    block.rows = block.rows.map((r) => [...r, ""]);
+    blocks = [...blocks];
+    commit();
+  }
+
+  function caretAtEnd(el) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    const range = sel.getRangeAt(0);
+    if (!range.collapsed) return false;
+    const probe = document.createRange();
+    probe.selectNodeContents(el);
+    probe.setStart(range.endContainer, range.endOffset);
+    return probe.toString().length === 0;
   }
 
   function emit() {
@@ -29,12 +90,14 @@
 
   function onInput(event, block) {
     if (composing) return;
+    record();
     block.text = htmlToInline(event.currentTarget.innerHTML);
     emit();
   }
 
   function onCompositionEnd(event, block) {
     composing = false;
+    record();
     block.text = htmlToInline(event.currentTarget.innerHTML);
     emit();
   }
@@ -101,8 +164,45 @@
     emit();
   }
 
+  function onRootKeydown(event) {
+    if (source) return;
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
+      event.preventDefault();
+      redo();
+    }
+  }
+
   function onKeydown(event, block, index) {
     const el = event.currentTarget;
+
+    if (event.key === "Tab" && (block.type === "bullet" || block.type === "ordered" || block.type === "task")) {
+      event.preventDefault();
+      block.depth = Math.max(0, (block.depth || 0) + (event.shiftKey ? -1 : 1));
+      blocks = [...blocks];
+      commit();
+      focusBlock(block.id, "end");
+      return;
+    }
+    if (event.key === "ArrowUp" && caretAtStart(el) && index > 0) {
+      const prev = blocks[index - 1];
+      if (prev.type !== "hr" && prev.type !== "table" && prev.type !== "image") {
+        event.preventDefault();
+        focusBlock(prev.id, "end");
+        return;
+      }
+    }
+    if (event.key === "ArrowDown" && caretAtEnd(el) && index < blocks.length - 1) {
+      const next = blocks[index + 1];
+      if (next.type !== "hr" && next.type !== "table" && next.type !== "image") {
+        event.preventDefault();
+        focusBlock(next.id, "start");
+        return;
+      }
+    }
 
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && /^[bi]$/i.test(event.key) && block.type !== "code") {
       event.preventDefault();
@@ -193,11 +293,14 @@
     if (value !== lastEmitted && value !== serialize(blocks)) {
       blocks = parse(value);
       lastEmitted = value;
+      currentSnapshot = value;
+      history = [];
+      future = [];
     }
   });
 </script>
 
-<div class="next-editor" bind:this={root}>
+<div class="next-editor" bind:this={root} on:keydown={onRootKeydown}>
   {#if source}
     <textarea
       class="next-source"
@@ -217,14 +320,19 @@
           {#if block.type === "hr"}
             <hr class="next-hr" />
           {:else if block.type === "table"}
-            <div class="next-table-wrap">
+            <div class="next-table-block">
+              <div class="next-table-tools">
+                <button type="button" on:click={() => addRow(block)}>+ row</button>
+                <button type="button" on:click={() => addColumn(block)}>+ col</button>
+              </div>
+              <div class="next-table-wrap">
               <table class="next-table">
                 <thead>
                   <tr>
                     {#each block.header as cell, c}
                       <th
                         contenteditable="true"
-                        role="textbox"
+                        role="textbox" tabindex="-1"
                         on:input={(e) => updateCell(block, "h", 0, c, e)}
                         on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                       >{@html inlineToHtml(cell)}</th>
@@ -237,7 +345,7 @@
                       {#each row as cell, c}
                         <td
                           contenteditable="true"
-                          role="textbox"
+                          role="textbox" tabindex="-1"
                           on:input={(e) => updateCell(block, "r", r, c, e)}
                           on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                         >{@html inlineToHtml(cell)}</td>
@@ -245,14 +353,15 @@
                     </tr>
                   {/each}
                 </tbody>
-              </table>
+                </table>
+              </div>
             </div>
           {:else if block.type === "image"}
             <figure class="next-image">
               <img src={imageSrc(block.src)} alt={block.alt || ""} loading="lazy" />
               <figcaption
                 contenteditable="true"
-                role="textbox"
+                role="textbox" tabindex="-1"
                 on:input={(e) => { block.alt = htmlToInline(e.currentTarget.innerHTML); emit(); }}
               >{block.alt || ""}</figcaption>
             </figure>
@@ -273,7 +382,7 @@
               <pre
                 class="editable next-code"
                 contenteditable="true"
-                role="textbox"
+                role="textbox" tabindex="-1"
                 aria-multiline="true"
                 data-id={block.id}
                 on:input={(e) => {
@@ -286,7 +395,7 @@
               <div
                 class="editable"
                 contenteditable="true"
-                role="textbox"
+                role="textbox" tabindex="-1"
                 aria-multiline="true"
                 data-id={block.id}
                 on:input={(e) => onInput(e, block)}
@@ -345,7 +454,14 @@
     font-family: var(--mono); font-size: 13.5px; line-height: 1.65;
     white-space: pre; overflow: auto;
   }
-  .next-table-wrap { flex: 1; overflow: auto; }
+  .next-table-block { flex: 1; min-width: 0; }
+  .next-table-tools { display: flex; gap: 6px; margin: 2px 0 6px; }
+  .next-table-tools button {
+    height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--panel); color: var(--muted); font-size: 11px;
+  }
+  .next-table-tools button:hover { background: var(--hover); color: var(--text); }
+  .next-table-wrap { overflow: auto; }
   .next-table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.5; }
   .next-table th, .next-table td {
     border: 1px solid var(--border); padding: 8px 12px; min-width: 80px;
