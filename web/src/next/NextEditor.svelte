@@ -374,8 +374,7 @@
   }
 
   function handleClick(event) {
-    const wiki = event.target.closest && event.target.closest(".wikilink");
-    if (wiki) {
+    const wiki = event.target.closest && event.target.closest(".wikilink");    if (wiki) {
       event.preventDefault();
       if (onWiki) onWiki(wiki.dataset.wiki || wiki.textContent);
       return;
@@ -539,8 +538,45 @@
     }
   }
 
+  function syncText(el, value) {
+    const apply = (text) => {
+      const next = text || "";
+      // Only touch the DOM when it drifted from the model: rewriting the text
+      // node on every keystroke would collapse the caret.
+      if (el.innerText !== next) el.textContent = next;
+    };
+    apply(value);
+    return { update: apply };
+  }
+
   function onKeydown(event, block, index) {
     const el = event.currentTarget;
+
+    if (event.key === "Tab" && block.type === "code") {
+      event.preventDefault();
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      const range = sel.getRangeAt(0);
+      if (!el.contains(range.startContainer)) return;
+      const probe = document.createRange();
+      probe.selectNodeContents(el);
+      probe.setEnd(range.startContainer, range.startOffset);
+      const at = probe.toString().length;
+      range.deleteContents();
+      range.insertNode(document.createTextNode("  "));
+      el.normalize();
+      block.text = el.innerText;
+      const text = el.firstChild;
+      if (text) {
+        const caret = document.createRange();
+        caret.setStart(text, at + 2);
+        caret.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(caret);
+      }
+      emit();
+      return;
+    }
 
     if (event.key === "Tab" && (block.type === "bullet" || block.type === "ordered" || block.type === "task")) {
       event.preventDefault();
@@ -619,6 +655,21 @@
 
     if (event.key === "Enter" && !event.shiftKey && block.type !== "code") {
       event.preventDefault();
+      const listy = block.type === "bullet" || block.type === "ordered" || block.type === "task";
+      if (listy && !block.text.trim()) {
+        if (blocks.length > 1) {
+          blocks = [...blocks.slice(0, index), ...blocks.slice(index + 1)];
+          commit();
+          focusBlock(blocks[Math.max(0, index - 1)].id, "end");
+        } else {
+          block.type = "paragraph";
+          block.depth = 0;
+          blocks = [...blocks];
+          commit();
+          focusBlock(block.id, "start");
+        }
+        return;
+      }
       const [before, after] = splitAtCaret(el);
       block.text = before;
       const next = {
@@ -749,8 +800,9 @@
               <figcaption
                 contenteditable="true"
                 role="textbox" tabindex="-1"
+                use:syncText={block.alt || ""}
                 on:input={(e) => { block.alt = htmlToInline(e.currentTarget.innerHTML); emit(); }}
-              >{block.alt || ""}</figcaption>
+              ></figcaption>
             </figure>
           {:else}
             {#if block.type === "bullet"}
@@ -772,12 +824,13 @@
                 role="textbox" tabindex="-1"
                 aria-multiline="true"
                 data-id={block.id}
+                use:syncText={block.text}
                 on:input={(e) => {
                   block.text = e.currentTarget.innerText;
                   emit();
                 }}
                 on:keydown={(e) => onKeydown(e, block, i)}
-              >{block.text}</pre>
+              ></pre>
             {:else}
               <div
                 class="editable"

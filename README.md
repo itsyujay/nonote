@@ -5,10 +5,10 @@ Fast, file-first, encrypted notes — with a built-in MCP endpoint.
 nonote is a single Rust binary that serves a folder of plain Markdown files as a web app. Folders are folders, notes are `.md` files, and agents can read or write them through the filesystem or the built-in MCP server. Encryption is at rest, so the disk and backups hold ciphertext while the unlocked server still supports search and agent access.
 
 - **File-first** — no database for content. Point it at any folder of Markdown.
-- **Fast** — server-rendered shell, ~25 KB gzip initial JS, in-memory search, one binary.
+- **Fast** — server-rendered shell, ~30 KB gzip initial JS, in-memory search, one binary.
 - **Instant switching** — note bodies are cached in memory and prefetched on hover and around the open note, so switching is usually a repaint, not a request.
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
-- **Self-built editor** — our own block parser + contenteditable; 6.9 KB gzip, no editor framework.
+- **Self-built editor** — our own block parser + contenteditable; 7.2 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
 - **Real folder tree** — create, nest, move and delete folders and notes.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
@@ -159,7 +159,7 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 
 ### Editor
 
-The editor is self-built: `web/src/next/` contains the block parser, inline renderer, serializer and a contenteditable view. Its lazy chunk is **6.9 KB gzip**; there is no CodeMirror, ProseMirror or Lexical dependency. It handles headings, paragraphs, bullet/ordered lists (auto-numbered), tasks, quotes, fenced code, horizontal rules, tables and images, with Enter/Shift+Enter split, Backspace merge, task toggling, document-level undo/redo, Tab/Shift-Tab list indent, table add/delete row and column, Tab and Enter movement between table cells, cross-block arrow navigation, image paste/drop upload, clickable Markdown and `[[wiki]]` links (including across spaces), debounced save and IME composition guard.
+The editor is self-built: `web/src/next/` contains the block parser, inline renderer, serializer and a contenteditable view. Its lazy chunk is **7.2 KB gzip**; there is no CodeMirror, ProseMirror or Lexical dependency. It handles headings, paragraphs, bullet/ordered lists (auto-numbered), tasks, quotes, fenced code, horizontal rules, tables and images, with Enter/Shift+Enter split, Backspace merge, task toggling, document-level undo/redo, Tab/Shift-Tab list indent, table add/delete row and column, Tab and Enter movement between table cells, cross-block arrow navigation, image paste/drop upload, clickable Markdown and `[[wiki]]` links (including across spaces), debounced save and IME composition guard.
 
 Selection across blocks is handled by the editor itself (browsers misbehave when a selection spans several contenteditable roots): Ctrl+A selects the current block, a second Ctrl+A selects the whole document, and copy/cut/paste/tab-type work on the selection as Markdown. The source-mode toggle remains for edge cases.
 
@@ -206,8 +206,8 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 28.9 KB gzip |
-| Self-built editor chunk (lazy) | 6.9 KB gzip |
+| Initial JS | 29.5 KB gzip |
+| Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
 
@@ -217,8 +217,8 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 28.9 KB |
-| Self-built editor (gzip) | 12 KB | 6.9 KB |
+| Initial JS (gzip) | 32 KB | 29.5 KB |
+| Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |
 
