@@ -156,6 +156,10 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `GET` | `/files/<path>` | Download an attachment |
 | `POST` | `/capture` | PWA share target (`title`, `text`, `url`) |
 
+### Experimental editor
+
+The default editor is CodeMirror 6. A self-built block editor is available under **Settings → Editor → NoNote (Experimental)**. It owns the parsing, inline rendering and serialization; its bundle is **3.4 KB gzip** versus 180 KB for CodeMirror. It currently handles headings, paragraphs, bullet/ordered lists, tasks, quotes, fenced code and horizontal rules, with Enter split, Backspace merge, task toggling and debounced save. Tables, images and cross-block selection are still on the roadmap; the source-mode toggle remains available.
+
 ### Read-only pages
 
 Every note has a server-rendered, JavaScript-free read view:
@@ -199,8 +203,9 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 4.3 MB |
-| Initial JS | 28 KB gzip |
-| Editor chunk (lazy) | 176 KB gzip |
+| Initial JS | 29 KB gzip |
+| CodeMirror chunk (lazy) | 180 KB gzip |
+| Self-built editor chunk (lazy) | 3.4 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
 
@@ -210,8 +215,9 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 28.0 KB |
-| Editor chunk (gzip) | 200 KB | 176.1 KB |
+| Initial JS (gzip) | 32 KB | 29.3 KB |
+| CodeMirror chunk (gzip) | 200 KB | 180.3 KB |
+| Self-built editor (gzip) | 12 KB | 3.4 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 4.3 MB |
 
