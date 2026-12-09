@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote · no.</title>
+    <style>
+      :root { --ink: #000; --paper: #fff; --line: #eaeaea; --muted: #666; --bg: #fafafa; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 44px; background: var(--paper); color: var(--ink);
+        font-family: Inter, "Helvetica Neue", Helvetica, Arial, "PingFang SC", sans-serif;
+      }
+      header { max-width: 1160px; margin: 0 auto 30px; border-bottom: 1px solid var(--line); padding-bottom: 22px; }
+      .eyebrow { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 10px 0 8px; font-size: 40px; font-weight: 600; letter-spacing: -0.055em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; max-width: 720px; line-height: 1.6; }
+      .grid { max-width: 1160px; margin: 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+      .card { padding: 26px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 22px; }
+      .art { display: flex; align-items: flex-end; gap: 22px; }
+      .big { width: 160px; height: 160px; display: block; }
+      .sizes { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 6px; }
+      .s48 { width: 48px; height: 48px; display: block; }
+      .s24 { width: 24px; height: 24px; display: block; }
+      .meta { border-top: 1px solid var(--line); padding-top: 16px; }
+      .letter { font-size: 11px; letter-spacing: 0.14em; color: var(--muted); margin-right: 8px; }
+      h2 { display: inline; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
+      .meta p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+      .wordmarks { max-width: 1160px; margin: 24px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); }
+      .wm { padding: 26px 28px; display: flex; align-items: center; gap: 16px; border-right: 1px solid var(--line); }
+      .wm:last-child { border-right: 0; }
+      .wm img { width: 48px; height: 48px; display: block; }
+      .wm .word { font-size: 32px; font-weight: 600; letter-spacing: -0.055em; }
+      .wm .tag { margin-left: auto; font-size: 11px; color: var(--muted); }
+      .darkbar { max-width: 1160px; margin: 18px auto 0; background: #000; padding: 28px 30px; display: flex; align-items: center; gap: 18px; }
+      .darkbar img { width: 48px; height: 48px; }
+      .darkbar .word { color: #fff; font-size: 32px; font-weight: 600; letter-spacing: -0.055em; }
+      .darkbar .tag { color: #777; font-size: 11px; margin-left: auto; }
+      footer { max-width: 1160px; margin: 18px auto 0; color: var(--muted); font-size: 11px; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote / no.</div>
+      <h1>NO.</h1>
+      <p>Vercel 的做法：纯黑白、一个几何、没有质感、没有第二眼细节。四个「NO」，从正常的字母标走到一个禁止符。</p>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="ac-no-ring.svg" alt="A" />
+          <div class="sizes"><img class="s48" src="ac-no-ring.svg" alt="" /><img class="s24" src="ac-no-ring.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">A</span><h2>NO / Ring</h2>
+          <p>圆 O，和 N 同粗。最平衡的字母标，像一个正式产品，不抢眼但耐看。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="ad-no-square.svg" alt="B" />
+          <div class="sizes"><img class="s48" src="ad-no-square.svg" alt="" /><img class="s24" src="ad-no-square.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">B</span><h2>NO / Square</h2>
+          <p>方 O。最 Vercel、最 brutalist；在 24px 下反而最清楚，因为全是直线。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="ae-no-slash.svg" alt="C" />
+          <div class="sizes"><img class="s48" src="ae-no-slash.svg" alt="" /><img class="s24" src="ae-no-slash.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">C</span><h2>NØ</h2>
+          <p>N + 斜杠 O，字面就是 no。最有态度，但也最容易被读成「禁止」。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="af-no-sign.svg" alt="D" />
+          <div class="sizes"><img class="s48" src="af-no-sign.svg" alt="" /><img class="s24" src="af-no-sign.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">D</span><h2>No Sign</h2>
+          <p>只有一个禁止符，最抽象、最像系统图标；作为品牌会太负面，但做「删除/拒绝」状态的图标很合适。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="wordmarks">
+      <div class="wm"><img src="ad-no-square.svg" alt="" /><div class="word">nonote</div><div class="tag">方 O 字标</div></div>
+      <div class="wm"><img src="ac-no-ring.svg" alt="" /><div class="word">nonote</div><div class="tag">圆 O 字标</div></div>
+    </div>
+
+    <div class="darkbar"><img src="ad-no-square.svg" alt="" /><div class="word">nonote</div><div class="tag">白底反相 / 深色标题栏</div></div>
+
+    <footer>
+      黑白两色，方角，无渐变、无阴影、无表情。图形为 512×512；选定后可出 1024 应用图标、纯黑/纯白两套和 16px 像素对齐版。
+    </footer>
+  </body>
+</html>
