@@ -602,7 +602,7 @@
     }
     if (event.key === "ArrowUp" && caretAtStart(el) && index > 0) {
       const prev = blocks[index - 1];
-      if (prev.type !== "hr" && prev.type !== "table" && prev.type !== "image") {
+      if (prev.type !== "hr" && prev.type !== "table" && prev.type !== "image" && prev.type !== "frontmatter") {
         event.preventDefault();
         focusBlock(prev.id, "end");
         return;
@@ -610,7 +610,7 @@
     }
     if (event.key === "ArrowDown" && caretAtEnd(el) && index < blocks.length - 1) {
       const next = blocks[index + 1];
-      if (next.type !== "hr" && next.type !== "table" && next.type !== "image") {
+      if (next.type !== "hr" && next.type !== "table" && next.type !== "image" && next.type !== "frontmatter") {
         event.preventDefault();
         focusBlock(next.id, "start");
         return;
@@ -720,7 +720,7 @@
 
     if (event.key === "Backspace" && caretAtStart(el) && index > 0) {
       const prev = blocks[index - 1];
-      if (prev.type === "code" || prev.type === "hr") return;
+      if (prev.type === "code" || prev.type === "hr" || prev.type === "frontmatter") return;
       event.preventDefault();
       prev.text = prev.text ? `${prev.text}\n${block.text}` : block.text;
       blocks.splice(index, 1);
@@ -765,7 +765,12 @@
           data-level={block.level || ""}
           style={`margin-left:${(block.depth || 0) * 22}px`}
         >
-          {#if block.type === "hr"}
+          {#if block.type === "frontmatter"}
+            <details class="next-frontmatter">
+              <summary>Properties</summary>
+              <pre>{block.text}</pre>
+            </details>
+          {:else if block.type === "hr"}
             <hr class="next-hr" />
           {:else if block.type === "table"}
             <div class="next-table-block">
@@ -905,6 +910,18 @@
     border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg);
   }
   .next-block[data-type="quote"] .editable { color: var(--muted); border-left: 2px solid var(--border); padding-left: 14px; }
+  .next-frontmatter {
+    flex: 1; border: 1px solid var(--border); border-radius: 9px;
+    background: var(--panel-2); padding: 7px 12px 9px;
+  }
+  .next-frontmatter summary {
+    cursor: pointer; color: var(--muted); font-size: 11px;
+    letter-spacing: 0.05em; text-transform: uppercase;
+  }
+  .next-frontmatter pre {
+    margin: 8px 0 2px; font-family: var(--mono); font-size: 12px; line-height: 1.6;
+    white-space: pre-wrap; color: var(--muted);
+  }
   .editable.task-done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border); }
   .next-code {
     margin: 6px 0; padding: 14px 16px; background: var(--code-bg);

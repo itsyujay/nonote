@@ -44,6 +44,26 @@ export function parse(markdown) {
   const blocks = [];
   let i = 0;
   const push = (b) => blocks.push({ id: `b${uid++}`, ...b });
+  // YAML frontmatter: keep the raw block so saving cannot destroy it.
+  if (lines[0] && lines[0].trim() === "---") {
+    const close = lines.findIndex((line, idx) => idx > 0 && idx < 80 && line.trim() === "---");
+    if (close > 0) {
+      const body = lines.slice(1, close);
+      const looksMeta =
+        body.some((line) => /^[\w.-]+\s*:/.test(line)) &&
+        body.every(
+          (line) =>
+            line.trim() === "" ||
+            /^[\w.-]+\s*:/.test(line) ||
+            /^\s/.test(line) ||
+            /^\s*-/.test(line)
+        );
+      if (looksMeta) {
+        push({ type: "frontmatter", text: lines.slice(0, close + 1).join("\n") });
+        i = close + 1;
+      }
+    }
+  }
   while (i < lines.length) {
     const line = lines[i];
     if (!line.trim()) {
@@ -165,6 +185,9 @@ export function serialize(blocks) {
         break;
       case "image":
         line = `![${b.alt || ""}](${b.src || ""})`;
+        break;
+      case "frontmatter":
+        line = b.text;
         break;
       case "table": {
         const row = (cells) => `| ${cells.join(" | ")} |`;
