@@ -2,6 +2,7 @@
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import Mark from "./Mark.svelte";
+  import { messages } from "./i18n.js";
 
   let status = { locked: false, encrypted: false, auth: "pass", notes: 0, version: "", spaces: [], default_note: null };
   let spaces = [];
@@ -30,14 +31,31 @@
   let saveTimer;
   let theme = "system";
   let sourceMode = false;
+  let lang = "system";
+  let accent = "auto";
+  let settingsOpen = false;
+  const ACCENTS = [
+    { id: "blue", color: "#2563eb" },
+    { id: "green", color: "#16a34a" },
+    { id: "orange", color: "#ea580c" },
+    { id: "red", color: "#dc2626" },
+    { id: "cyan", color: "#0891b2" },
+  ];
   let fileInput;
   let editorRef;
   let editorComp = null;
   let editorPromise = null;
   let searchEl;
 
+  $: resolvedLang = lang === "system" ? (navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en") : lang;
+  $: t = (key, ...args) => {
+    const table = messages[resolvedLang] || messages.zh;
+    let out = table[key] || messages.zh[key] || key;
+    args.forEach((v, i) => (out = out.replace(`{${i}}`, v)));
+    return out;
+  };
   $: themeIcon = theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor";
-  $: themeLabel = theme === "dark" ? "深色" : theme === "light" ? "浅色" : "跟随系统";
+  $: themeLabel = t("theme." + theme);
 
   function applyTheme() {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
@@ -53,6 +71,24 @@
   function toggleSource() {
     sourceMode = !sourceMode;
     localStorage.setItem("nonote.source", sourceMode ? "1" : "0");
+  }
+
+  function applyLang() {
+    const resolved = lang === "system" ? (navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en") : lang;
+    document.documentElement.lang = resolved === "zh" ? "zh-CN" : "en";
+    localStorage.setItem("nonote.lang", lang);
+  }
+
+  function applyAccent() {
+    const root = document.documentElement;
+    if (accent === "auto" || !/^#[0-9a-f]{6}$/i.test(accent)) {
+      root.style.removeProperty("--accent");
+      root.style.removeProperty("--accent-soft");
+    } else {
+      root.style.setProperty("--accent", accent);
+      root.style.setProperty("--accent-soft", `color-mix(in srgb, ${accent} 16%, transparent)`);
+    }
+    localStorage.setItem("nonote.accent", accent);
   }
 
   function ensureEditor() {
@@ -273,7 +309,7 @@
 
   async function removeCurrent() {
     if (!current) return;
-    if (!confirm(`删除 ${current}？`)) return;
+    if (!confirm(t("confirm.delete", current))) return;
     try {
       await api("/api/delete", { method: "POST", ...jsonBody({ path: current }) });
       current = "";
@@ -281,7 +317,7 @@
       savedContent = "";
       dirty = false;
       await loadTree();
-      toastMsg("已删除");
+      toastMsg(t("toast.deleted"));
     } catch (e) {
       toastMsg(e.message);
     }
@@ -295,7 +331,7 @@
     try {
       const r = await api("/api/upload", { method: "POST", body: fd });
       insertAtCursor(`\n[${f.name}](${r.url})\n`);
-      toastMsg("已上传");
+      toastMsg(t("toast.uploaded"));
     } catch (e2) {
       toastMsg(e2.message);
     }
@@ -345,7 +381,7 @@
       status.locked = false;
       await loadTree();
     } catch (e) {
-      authError = e.message === "login required" ? "口令错误" : e.message;
+      authError = e.message === "login required" ? t("auth.wrong") : e.message;
     }
   }
 
@@ -360,8 +396,12 @@
 
   onMount(() => {
     theme = localStorage.getItem("nonote.theme") || "system";
+    lang = localStorage.getItem("nonote.lang") || "system";
+    accent = localStorage.getItem("nonote.accent") || "auto";
     sourceMode = localStorage.getItem("nonote.source") === "1";
     applyTheme();
+    applyLang();
+    applyAccent();
     boot();
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -388,7 +428,7 @@
 
 <div class="app">
   {#if sidebarOpen}
-    <button type="button" class="scrim" aria-label="关闭目录" on:click={() => (sidebarOpen = false)}></button>
+    <button type="button" class="scrim" aria-label={t("app.closeMenu")} on:click={() => (sidebarOpen = false)}></button>
   {/if}
 
   <aside class="sidebar" class:open={sidebarOpen}>
@@ -396,15 +436,15 @@
       <Mark size={26} />
       <span class="wordmark">NoNote</span>
       <span class="grow"></span>
-      <button class="icon-btn" title="新建笔记" on:click={() => openNew("note")}><Icon name="plus" /></button>
-      <button class="icon-btn" title="新建文件夹" on:click={() => openNew("dir")}><Icon name="folder" /></button>
+      <button class="icon-btn" title={t("app.newNote")} on:click={() => openNew("note")}><Icon name="plus" /></button>
+      <button class="icon-btn" title={t("app.newFolder")} on:click={() => openNew("dir")}><Icon name="folder" /></button>
     </div>
 
     {#if spaces.length > 1}
       <div class="spaces">
-        <select bind:value={activeSpace} on:change={switchSpace} aria-label="切换 space">
+        <select bind:value={activeSpace} on:change={switchSpace} aria-label={t("app.space")}>
           {#each spaces as s (s.name)}
-            <option value={s.name}>{s.name}{s.read_only ? " · 只读" : ""}</option>
+            <option value={s.name}>{s.name}{s.read_only ? " · " + t("app.readonly") : ""}</option>
           {/each}
         </select>
       </div>
@@ -418,7 +458,7 @@
           bind:value={searchQuery}
           on:input={onSearchInput}
           on:focus={doSearch}
-          placeholder="搜索  Ctrl-K"
+          placeholder={t("app.search")}
         />
       </div>
       {#if hits.length}
@@ -453,17 +493,17 @@
     </div>
 
     <div class="side-foot">
-      <span>{status.notes} notes</span>
+      <span>{status.notes} {t("app.notes")}</span>
       <span class="grow"></span>
       {#if status.auth !== "none"}
-        <button class="icon-btn" title="退出登录" on:click={logout}><Icon name="x" size={14} /></button>
+        <button class="icon-btn" title={t("app.logout")} on:click={logout}><Icon name="x" size={14} /></button>
       {/if}
     </div>
   </aside>
 
   <main class="main">
     <header class="topbar">
-      <button class="icon-btn menu-btn" title="目录" on:click={() => (sidebarOpen = true)}><Icon name="menu" /></button>
+      <button class="icon-btn menu-btn" title={t("app.menu")} on:click={() => (sidebarOpen = true)}><Icon name="menu" /></button>
       <div class="title crumbs">
         {#each crumbs as c, i}
           {#if i > 0}<span class="sep">/</span>{/if}
@@ -477,17 +517,20 @@
       {#if dirty || saving}
         <span class="save-state" class:saving>
           <span class="dot"></span>
-          <span class="label">{saving ? "保存中" : "有改动"}</span>
+          <span class="label">{saving ? t("save.saving") : t("save.dirty")}</span>
         </span>
       {/if}
-      <button class="icon-btn" class:active={sourceMode} title={sourceMode ? "渲染模式" : "源码模式"} on:click={toggleSource}>
+      <button class="icon-btn" class:active={sourceMode} title={sourceMode ? t("app.render") : t("app.source")} on:click={toggleSource}>
         <Icon name="code" />
       </button>
-      <button class="icon-btn" title={`主题：${themeLabel}`} on:click={cycleTheme}>
+      <button class="icon-btn" title={t("theme.title", themeLabel)} on:click={cycleTheme}>
         <Icon name={themeIcon} />
       </button>
-      <button class="icon-btn" title="上传附件" on:click={() => fileInput.click()}><Icon name="upload" /></button>
-      <button class="icon-btn danger" title="删除" on:click={removeCurrent}><Icon name="trash" /></button>
+      <button class="icon-btn" title={t("app.settings")} on:click={() => (settingsOpen = true)}>
+        <Icon name="settings" />
+      </button>
+      <button class="icon-btn" title={t("app.upload")} on:click={() => fileInput.click()}><Icon name="upload" /></button>
+      <button class="icon-btn danger" title={t("app.delete")} on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
     </header>
 
@@ -504,12 +547,12 @@
           }}
         />
       {:else}
-        <div class="empty">加载编辑器…</div>
+        <div class="empty">{t("app.loadingEditor")}</div>
       {/if}
     {:else}
       <div class="empty">
         <Mark size={56} />
-        <div>选择一篇笔记，或点右上角 + 新建</div>
+        <div>{t("app.empty")}</div>
       </div>
     {/if}
   </main>
@@ -518,9 +561,9 @@
 {#if needLogin}
   <div class="overlay">
     <form class="card" on:submit|preventDefault={submitAuth}>
-      <h2>{status.locked ? "解锁 nonote" : "登录 nonote"}</h2>
-      <p>{status.locked ? "输入库口令解密笔记。" : "输入口令继续。"}</p>
-      <label for="pass">口令</label>
+      <h2>{status.locked ? t("auth.unlockTitle") : t("auth.loginTitle")}</h2>
+      <p>{status.locked ? t("auth.unlockHint") : t("auth.loginHint")}</p>
+      <label for="pass">{t("auth.passphrase")}</label>
       <input
         id="pass"
         class="pass-input"
@@ -528,7 +571,7 @@
         bind:value={passphrase}
       />
       <div class="err">{authError}</div>
-      <button class="btn primary" type="submit">继续</button>
+      <button class="btn primary" type="submit">{t("auth.continue")}</button>
     </form>
   </div>
 {/if}
@@ -545,16 +588,84 @@
     }}
   >
     <form class="card" on:submit|preventDefault={createNew}>
-      <h2>{newKind === "note" ? "新建笔记" : "新建文件夹"}</h2>
-      <p>可以带路径，例如 项目/想法。</p>
-      <label for="newname">名称</label>
-      <input id="newname" type="text" bind:value={newName} placeholder={newKind === "note" ? "想法" : "项目"} />
+      <h2>{newKind === "note" ? t("new.noteTitle") : t("new.folderTitle")}</h2>
+      <p>{t("new.hint")}</p>
+      <label for="newname">{t("new.name")}</label>
+      <input id="newname" type="text" bind:value={newName} placeholder={newKind === "note" ? t("new.notePlaceholder") : t("new.folderPlaceholder")} />
       <div class="err">{newError}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" type="button" on:click={() => (showNew = false)}>取消</button>
-        <button class="btn primary" type="submit">创建</button>
+        <button class="btn" type="button" on:click={() => (showNew = false)}>{t("new.cancel")}</button>
+        <button class="btn primary" type="submit">{t("new.create")}</button>
       </div>
     </form>
+  </div>
+{/if}
+
+{#if settingsOpen}
+  <div
+    class="overlay"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    on:click|self={() => (settingsOpen = false)}
+    on:keydown={(e) => {
+      if (e.key === "Escape") settingsOpen = false;
+    }}
+  >
+    <div class="card settings">
+      <div class="settings-head">
+        <h2>{t("settings.title")}</h2>
+        <button class="icon-btn" title={t("settings.close")} on:click={() => (settingsOpen = false)}>
+          <Icon name="x" />
+        </button>
+      </div>
+
+      <section>
+        <h3>{t("settings.appearance")}</h3>
+        <div class="settings-label">{t("settings.theme")}</div>
+        <div class="segment">
+          {#each ["system", "light", "dark"] as mode (mode)}
+            <button class:active={theme === mode} on:click={() => { theme = mode; applyTheme(); }}>
+              {t("theme." + mode)}
+            </button>
+          {/each}
+        </div>
+        <div class="settings-label">{t("settings.accent")}</div>
+        <div class="swatches">
+          <button class:active={accent === "auto"} title={t("settings.auto")} on:click={() => { accent = "auto"; applyAccent(); }}>
+            <span class="swatch auto"></span>
+          </button>
+          {#each ACCENTS as a (a.id)}
+            <button
+              class:active={accent === a.color}
+              title={a.id}
+              style={`--sw:${a.color}`}
+              on:click={() => { accent = a.color; applyAccent(); }}
+            >
+              <span class="swatch"></span>
+            </button>
+          {/each}
+          <label class="custom-color" title={t("settings.custom")}>
+            <input
+              type="color"
+              value={accent === "auto" ? "#000000" : accent}
+              on:input={(e) => { accent = e.currentTarget.value; applyAccent(); }}
+            />
+          </label>
+        </div>
+      </section>
+
+      <section>
+        <h3>{t("settings.language")}</h3>
+        <div class="segment">
+          <button class:active={lang === "system"} on:click={() => { lang = "system"; applyLang(); }}>
+            {t("settings.languageSystem")}
+          </button>
+          <button class:active={lang === "zh"} on:click={() => { lang = "zh"; applyLang(); }}>中文</button>
+          <button class:active={lang === "en"} on:click={() => { lang = "en"; applyLang(); }}>English</button>
+        </div>
+      </section>
+    </div>
   </div>
 {/if}
 
