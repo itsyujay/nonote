@@ -174,8 +174,14 @@ button { cursor: pointer; }
   background: var(--muted); margin: 0 11px 1px 3px; vertical-align: middle;
 }
 .cm-taskbox {
-  width: 15px; height: 15px; margin: 0 8px 0 1px;
-  vertical-align: -2px; accent-color: var(--accent); cursor: pointer;
+  display: inline-flex; width: 15px; height: 15px; margin: 0 8px 0 1px;
+  border: 1.5px solid var(--muted); border-radius: 4px;
+  vertical-align: -2px; position: relative; cursor: pointer;
+}
+.cm-taskbox.checked { background: var(--accent); border-color: var(--accent); }
+.cm-taskbox.checked::after {
+  content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
+  border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg);
 }
 
 .editor-wrap { flex: 1; min-height: 0; display: flex; }

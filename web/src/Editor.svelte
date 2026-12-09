@@ -121,7 +121,21 @@
 
   onMount(() => {
     view = makeView();
+    const onTaskMouseDown = (event) => {
+      const el = event.target;
+      if (!(el instanceof Element)) return;
+      const box = el.closest(".cm-taskbox");
+      if (!box) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const from = Number(box.dataset.from);
+      const to = Number(box.dataset.to);
+      const checked = box.dataset.checked === "1";
+      view.dispatch({ changes: { from, to, insert: checked ? "[ ]" : "[x]" } });
+    };
+    host.addEventListener("mousedown", onTaskMouseDown, true);
     return () => {
+      host.removeEventListener("mousedown", onTaskMouseDown, true);
       view.destroy();
       view = null;
     };

@@ -36,23 +36,14 @@ class TaskWidget extends WidgetType {
   eq(other) {
     return other.checked === this.checked && other.from === this.from && other.to === this.to;
   }
-  toDOM(view) {
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = this.checked;
-    box.className = "cm-taskbox";
-    box.addEventListener("mousedown", (e) => e.stopPropagation());
-    box.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      view.dispatch({
-        changes: { from: this.from, to: this.to, insert: this.checked ? "[ ]" : "[x]" },
-      });
-    });
+  toDOM() {
+    const box = document.createElement("span");
+    box.className = "cm-taskbox" + (this.checked ? " checked" : "");
+    box.dataset.from = String(this.from);
+    box.dataset.to = String(this.to);
+    box.dataset.checked = this.checked ? "1" : "0";
+    box.setAttribute("aria-hidden", "true");
     return box;
-  }
-  ignoreEvent() {
-    return false;
   }
 }
 

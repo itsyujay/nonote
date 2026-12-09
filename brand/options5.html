@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote · brand direction 5</title>
+    <style>
+      :root {
+        --ink: #241a12;
+        --cream: #FBF3E6;
+        --paper: #FFFDF8;
+        --peach: #FFC3AE;
+        --butter: #F6C667;
+        --muted: #7a6a5b;
+        --line: #eadfce;
+        --bg: #f7efe3;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 40px; background: var(--bg); color: var(--ink);
+        font-family: "Arial Rounded MT Bold", "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      header { max-width: 1180px; margin: 0 auto 24px; }
+      .eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; max-width: 800px; line-height: 1.7; }
+      .grid { max-width: 1180px; margin: 26px auto 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+      .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 22px; padding: 24px;
+        display: flex; flex-direction: column; gap: 20px;
+      }
+      .art { display: flex; align-items: flex-end; gap: 22px; }
+      .big { width: 168px; height: 168px; border-radius: 38px; display: block; }
+      .sizes { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 8px; }
+      .s48 { width: 48px; height: 48px; border-radius: 11px; display: block; }
+      .s24 { width: 24px; height: 24px; border-radius: 6px; display: block; }
+      .meta { border-top: 1px solid var(--line); padding-top: 16px; }
+      .letter {
+        display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+        border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; margin-right: 8px;
+      }
+      h2 { display: inline; font-size: 17px; letter-spacing: -0.01em; }
+      .meta p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+      .wordmarks { max-width: 1180px; margin: 22px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      .wm {
+        background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 26px 28px;
+        display: flex; align-items: center; gap: 16px;
+      }
+      .wm img { width: 52px; height: 52px; border-radius: 13px; }
+      .wm .word { font-size: 36px; font-weight: 700; letter-spacing: -0.05em; }
+      .wm .tag { margin-left: auto; font-size: 11px; color: var(--muted); }
+      .darkbar {
+        max-width: 1180px; margin: 18px auto 0; background: #241a12; border-radius: 20px;
+        padding: 26px 30px; display: flex; align-items: center; gap: 18px;
+      }
+      .darkbar img { width: 48px; height: 48px; border-radius: 12px; }
+      .darkbar .word { color: var(--cream); font-size: 32px; font-weight: 700; letter-spacing: -0.05em; }
+      .darkbar .tag { color: #9c8b7a; font-size: 12px; margin-left: auto; }
+      footer { max-width: 1180px; margin: 18px auto 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote · brand direction 5</div>
+      <h1>学习 Coconote：一个能记住的对象</h1>
+      <p>Coconote 的图标不是抽象几何，是半颗有毛壳、有果肉的椰子：一个具体对象、一层质感、一张暖色底。这一轮把「笔记」也做成角色——不是字母，是一个能出现在空状态、加载页和商店货架上的东西。</p>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="y-blanky.svg" alt="Y" />
+          <div class="sizes"><img class="s48" src="y-blanky.svg" alt="" /><img class="s24" src="y-blanky.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">Y</span><h2>Blanky</h2>
+          <p>一张空白纸，折角、两只眼睛、一个笑。最友好，也最像 Coconote 的「对象 + 脸」，适合空状态和 onboarding。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="z-ghost-note.svg" alt="Z" />
+          <div class="sizes"><img class="s48" src="z-ghost-note.svg" alt="" /><img class="s24" src="z-ghost-note.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">Z</span><h2>Ghost Note</h2>
+          <p>一张纸幽灵，底部是波浪。它正好是「不存在的笔记」——no-note 的字面意思，最有记忆点。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="aa-paper-ball.svg" alt="AA" />
+          <div class="sizes"><img class="s48" src="aa-paper-ball.svg" alt="" /><img class="s24" src="aa-paper-ball.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">AA</span><h2>Paper Ball</h2>
+          <p>揉皱的纸团，带一点「写废了」的幽默。最抽象，但小尺寸只剩一个球。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="ab-sticky-stack.svg" alt="AB" />
+          <div class="sizes"><img class="s48" src="ab-sticky-stack.svg" alt="" /><img class="s24" src="ab-sticky-stack.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">AB</span><h2>Sticky Stack</h2>
+          <p>三张便签叠放，顶上一张有表情。最像学生笔记，但也最接近常见的 note 图标。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="wordmarks">
+      <div class="wm"><img src="y-blanky.svg" alt="" /><div class="word">nonote</div><div class="tag">圆润字标</div></div>
+      <div class="wm"><img src="z-ghost-note.svg" alt="" /><div class="word">nonote</div><div class="tag">同一字标 / 角色可换</div></div>
+    </div>
+
+    <div class="darkbar"><img src="y-blanky.svg" alt="" /><div class="word">nonote</div><div class="tag">深色标题栏示意</div></div>
+
+    <footer>
+      从 Coconote 学到的四件事：具体对象比抽象字母好记；一层质感比纯平涂更有温度；暖色底让图标在货架上更亲；角色可以复用到空状态、加载和错误页。
+      图形为 512×512 SVG，圆角 112；选定后可出 1024、Android adaptive、单色、浅色和空状态插画。
+    </footer>
+  </body>
+</html>
