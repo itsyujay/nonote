@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote logo options · filled</title>
+    <style>
+      :root {
+        --ink: #14171f;
+        --muted: #6b7280;
+        --line: #e6e8ee;
+        --bg: #f6f7f9;
+        --accent: #7aa2f7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 40px; background: var(--bg); color: var(--ink);
+        font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      header { max-width: 1180px; margin: 0 auto 26px; }
+      .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; }
+      .grid { max-width: 1180px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+      .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 22px;
+        display: flex; flex-direction: column; gap: 18px; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+      .art { display: flex; align-items: flex-end; gap: 18px; }
+      .big { width: 150px; height: 150px; border-radius: 33px; display: block; }
+      .sizes { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 6px; }
+      .s48 { width: 48px; height: 48px; border-radius: 11px; display: block; }
+      .s24 { width: 24px; height: 24px; border-radius: 6px; display: block; }
+      .meta { border-top: 1px solid var(--line); padding-top: 14px; }
+      .letter {
+        display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+        border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 650; margin-right: 8px;
+      }
+      h2 { display: inline; font-size: 16px; letter-spacing: -0.01em; }
+      .meta p { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      .darkbar {
+        max-width: 1180px; margin: 20px auto 0; background: #0f1115; border-radius: 18px;
+        padding: 24px 28px; display: flex; align-items: center; gap: 18px;
+      }
+      .darkbar img { width: 46px; height: 46px; border-radius: 10px; }
+      .darkbar .wordmark { color: #f4f4f5; font-size: 28px; font-weight: 650; letter-spacing: -0.045em; }
+      .darkbar .hint { color: #8b93a5; font-size: 13px; margin-left: auto; }
+      footer { max-width: 1180px; margin: 18px auto 0; color: var(--muted); font-size: 12px; }
+      @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote · filled app icon exploration</div>
+      <h1>实心抽象版</h1>
+      <p>全部为填充形状，适合应用商店图标；每张同时给出 150 / 48 / 24px 观感。</p>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="g-negative-n.svg" alt="G" />
+          <div class="sizes"><img class="s48" src="g-negative-n.svg" alt="" /><img class="s24" src="g-negative-n.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">G</span><h2>Negative N</h2>
+          <p>蓝底 + 白色实心 n。最像应用图标，轮廓最完整，16–24px 仍然读得出来。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="h-two-tone-n.svg" alt="H" />
+          <div class="sizes"><img class="s48" src="h-two-tone-n.svg" alt="" /><img class="s24" src="h-two-tone-n.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">H</span><h2>Two-tone N</h2>
+          <p>深底白 n，右下段换成蓝色。多一层颜色记忆点，最像正式产品图标。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="i-solid-page.svg" alt="I" />
+          <div class="sizes"><img class="s48" src="i-solid-page.svg" alt="" /><img class="s24" src="i-solid-page.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">I</span><h2>Solid Page</h2>
+          <p>白色实心纸页 + 蓝色折角和横线。最直白，但纸页图形在笔记类应用里很常见。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="j-stacked-pages.svg" alt="J" />
+          <div class="sizes"><img class="s48" src="j-stacked-pages.svg" alt="" /><img class="s24" src="j-stacked-pages.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">J</span><h2>Stacked Pages</h2>
+          <p>蓝白两张圆角卡片叠放，像一叠笔记。最抽象、最不依赖字母，缩小后仍成块。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="k-corner-fold.svg" alt="K" />
+          <div class="sizes"><img class="s48" src="k-corner-fold.svg" alt="" /><img class="s24" src="k-corner-fold.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">K</span><h2>Corner Fold</h2>
+          <p>蓝底白色圆角块，右上缺一角，中间一颗蓝点。几何感最强，辨识度靠轮廓。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="l-solid-brackets.svg" alt="L" />
+          <div class="sizes"><img class="s48" src="l-solid-brackets.svg" alt="" /><img class="s24" src="l-solid-brackets.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">L</span><h2>Solid Brackets</h2>
+          <p>深底两组粗括号 + 蓝点，中间是空的。开发者气质最强，48px 依然清楚。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="darkbar">
+      <img src="h-two-tone-n.svg" alt="" />
+      <div class="wordmark">nonote</div>
+      <div class="hint">深色标题栏字标示意</div>
+    </div>
+
+    <footer>512×512 SVG，圆角 112。选定后可出 1024 App Store、Android adaptive、单色和浅色版。</footer>
+  </body>
+</html>

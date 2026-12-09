@@ -4,6 +4,7 @@
   import { EditorView, keymap, drawSelection, highlightActiveLine } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown } from "@codemirror/lang-markdown";
+  import { syntaxTree } from "@codemirror/language";
   import { livePreview } from "./livePreview.js";
 
   export let value = "";
@@ -12,6 +13,54 @@
   let host;
   let view;
   let suppress = false;
+
+  function linkAt(v, pos) {
+    const tree = syntaxTree(v.state);
+    for (let n = tree.resolveInner(pos, 1); n; n = n.parent) {
+      if (n.name === "Link") {
+        const raw = v.state.sliceDoc(n.from, n.to);
+        const m = /\]\(\s*([^)\s]+)/.exec(raw);
+        if (m) return { url: m[1], wiki: false };
+      }
+      if (n.name === "URL" || n.name === "Autolink") {
+        const raw = v.state.sliceDoc(n.from, n.to);
+        const m = /<?((?:https?|mailto):[^>\s]+)>?/i.exec(raw);
+        if (m) return { url: m[1], wiki: false };
+      }
+    }
+    const line = v.state.doc.lineAt(pos);
+    const re = /\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g;
+    let m;
+    while ((m = re.exec(line.text))) {
+      const from = line.from + m.index;
+      const to = from + m[0].length;
+      if (pos >= from && pos <= to) return { url: m[1].trim(), wiki: true };
+    }
+    return null;
+  }
+
+  function openLink(url, wiki) {
+    if (/^(https?:|mailto:)/i.test(url)) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    if (url.startsWith("#/")) {
+      location.hash = url.slice(1);
+      return;
+    }
+    if (url.startsWith("#")) {
+      location.hash = url;
+      return;
+    }
+    if (url.startsWith("/files/")) {
+      window.open(url, "_blank", "noopener");
+      return;
+    }
+    let target = url.replace(/^\//, "");
+    if (wiki && !target.endsWith(".md")) target += ".md";
+    if (!target.endsWith(".md")) target += ".md";
+    location.hash = "#/note/" + encodeURIComponent(target);
+  }
 
   function makeView() {
     return new EditorView({
@@ -26,6 +75,22 @@
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           markdown(),
           livePreview,
+          EditorView.domEventHandlers({
+            mousedown(event, v) {
+              if (event.button !== 0) return false;
+              const pos = v.posAtCoords({ x: event.clientX, y: event.clientY });
+              if (pos == null) return false;
+              const target = linkAt(v, pos);
+              if (!target) return false;
+              const line = v.state.doc.lineAt(pos).number;
+              const active = v.state.doc.lineAt(v.state.selection.main.head).number;
+              const touch = window.matchMedia("(max-width: 760px)").matches;
+              if (line === active && !(event.metaKey || event.ctrlKey) && !touch) return false;
+              event.preventDefault();
+              openLink(target.url, target.wiki);
+              return true;
+            },
+          }),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !suppress) onChange(u.state.doc.toString());
           }),
