@@ -11,7 +11,8 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Self-built editor** — our own block parser + contenteditable; 7.2 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
 - **Real folder tree** — create, nest, move and delete folders and notes.
-- **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
+- **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `append_note`, `edit_note`, `search_notes`, `move_path`, `create_folder`, `delete_path`, `list_attachments`.
+- **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
 - **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; `POST /api/today` and `POST /api/capture` do the same over HTTP.
 - **Attachments** — upload files from the UI or API and reference them from notes.
@@ -134,9 +135,12 @@ Tools:
 | `list_tree` | Folder tree as JSON |
 | `read_note` | Read a Markdown note |
 | `write_note` | Create or overwrite a note |
+| `append_note` | Append Markdown to a note (creates it if missing) |
+| `edit_note` | Replace an exact substring; fails when ambiguous |
 | `search_notes` | Search paths and content |
 | `move_path` | Move or rename a note/folder |
 | `create_folder` | Create a folder |
+| `delete_path` | Move a note or folder to the trash |
 | `list_attachments` | List uploaded files |
 
 A logged-in session cookie is also accepted, which is handy for browser-based MCP clients.
@@ -151,6 +155,9 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `GET` | `/api/note?path=...` | Read a note (`notes/index.md`, `memory/...`) |
 | `PUT` | `/api/note` | Write a note (`{"path","content"}`) |
 | `GET` | `/api/search?q=...` | Search |
+| `GET` | `/api/meta?path=...` | mtime, size and vault revision for change detection |
+| `POST` | `/api/append` | Append `{"path","text"}` |
+| `POST` | `/api/edit` | Replace `{"path","old","new","all"}` |
 | `POST` | `/api/mkdir` | Create a folder |
 | `POST` | `/api/move` | Move/rename |
 | `POST` | `/api/delete` | Move to trash |
@@ -209,7 +216,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 30.0 KB gzip |
+| Initial JS | 29.7 KB gzip |
 | Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -220,7 +227,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 30.0 KB |
+| Initial JS (gzip) | 32 KB | 29.7 KB |
 | Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |

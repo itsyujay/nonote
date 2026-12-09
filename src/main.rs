@@ -232,6 +232,7 @@ fn cmd_serve(
         search: search.clone(),
         sessions: Arc::new(RwLock::new(HashMap::new())),
         started: Instant::now(),
+        rev: Arc::new(std::sync::atomic::AtomicU64::new(1)),
     });
 
     // Re-index when files change on disk (agents, git, external editors).

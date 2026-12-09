@@ -73,7 +73,7 @@ fn tool_list() -> Vec<Value> {
         ),
         tool(
             "write_note",
-            "Create or overwrite a markdown note.",
+            "Create or overwrite a whole markdown note. To change part of an existing note, use edit_note or append_note instead.",
             json!({
                 "type": "object",
                 "properties": {
@@ -81,6 +81,32 @@ fn tool_list() -> Vec<Value> {
                     "content": { "type": "string" }
                 },
                 "required": ["path", "content"]
+            }),
+        ),
+        tool(
+            "append_note",
+            "Append Markdown to the end of a note, creating the note when missing.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" },
+                    "text": { "type": "string" }
+                },
+                "required": ["path", "text"]
+            }),
+        ),
+        tool(
+            "edit_note",
+            "Replace an exact substring of a note. old_text must match exactly once unless replace_all is true; the call fails rather than guessing.",
+            json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" },
+                    "old_text": { "type": "string" },
+                    "new_text": { "type": "string" },
+                    "replace_all": { "type": "boolean", "default": false }
+                },
+                "required": ["path", "old_text", "new_text"]
             }),
         ),
         tool(
@@ -107,6 +133,15 @@ fn tool_list() -> Vec<Value> {
         tool(
             "create_folder",
             "Create a folder in the vault.",
+            json!({
+                "type": "object",
+                "properties": { "path": { "type": "string" } },
+                "required": ["path"]
+            }),
+        ),
+        tool(
+            "delete_path",
+            "Move a note or folder to the vault trash (recoverable from .nonote/trash).",
             json!({
                 "type": "object",
                 "properties": { "path": { "type": "string" } },
@@ -157,6 +192,45 @@ fn call_tool(state: &AppState, params: &Value) -> Result<Value, (i32, String)> {
                 Ok(()) => {
                     state.reindex();
                     Ok(text(format!("Wrote {path}")))
+                }
+                Err(e) => Ok(text(format!("ERROR: {e}"))),
+            }
+        }
+        "append_note" => {
+            let path = arg_str(&args, "path")?;
+            let body = arg_str(&args, "text")?;
+            match state.vault.append_block(&path, &body) {
+                Ok(()) => {
+                    state.reindex();
+                    Ok(text(format!("Appended to {path}")))
+                }
+                Err(e) => Ok(text(format!("ERROR: {e}"))),
+            }
+        }
+        "edit_note" => {
+            let path = arg_str(&args, "path")?;
+            let old = arg_str(&args, "old_text")?;
+            let new = arg_str(&args, "new_text")?;
+            let all = args
+                .get("replace_all")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            match state.vault.replace_in_note(&path, &old, &new, all) {
+                Ok(count) => {
+                    state.reindex();
+                    Ok(text(format!(
+                        "Edited {path} ({count} replacement(s))"
+                    )))
+                }
+                Err(e) => Ok(text(format!("ERROR: {e}"))),
+            }
+        }
+        "delete_path" => {
+            let path = arg_str(&args, "path")?;
+            match state.vault.delete(&path) {
+                Ok(()) => {
+                    state.reindex();
+                    Ok(text(format!("Moved {path} to trash")))
                 }
                 Err(e) => Ok(text(format!("ERROR: {e}"))),
             }

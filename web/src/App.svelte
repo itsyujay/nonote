@@ -40,13 +40,8 @@
   let lang = "system";
   let accent = "auto";
   let settingsOpen = false;
-  const ACCENTS = [
-    { id: "blue", color: "#2563eb" },
-    { id: "green", color: "#16a34a" },
-    { id: "orange", color: "#ea580c" },
-    { id: "red", color: "#dc2626" },
-    { id: "cyan", color: "#0891b2" },
-  ];
+  let settingsComp = null;
+  let settingsPromise = null;
   let fileInput;
   let editorRef;
   let editorComp = null;
@@ -102,6 +97,17 @@
     form.append("file", file);
     const result = await api("/api/upload", { method: "POST", body: form });
     return result.url;
+  }
+
+  async function openSettings() {
+    if (!settingsPromise) {
+      settingsPromise = import("./Settings.svelte").then((m) => {
+        settingsComp = m.default;
+        return m.default;
+      });
+    }
+    await settingsPromise;
+    settingsOpen = true;
   }
 
   function ensureEditor() {
@@ -268,6 +274,7 @@
       sidebarOpen = false;
       prefetchAround(path);
       refreshNote(path, cached.at);
+      syncMeta();
       tick().then(() => {
         if (editorRef) editorRef.focus();
       });
@@ -284,6 +291,7 @@
       if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(r.path));
       sidebarOpen = false;
       prefetchAround(r.path);
+      syncMeta();
       await tick();
       if (editorRef) editorRef.focus();
     } catch (e) {
@@ -306,6 +314,7 @@
       savedContent = snapshot;
       dirty = content !== savedContent;
       rememberNote(current, snapshot);
+      markSelfWrite();
     } catch (e) {
       toastMsg(e.message);
     } finally {
@@ -369,6 +378,62 @@
     } catch {}
   }
 
+  // ---- live refresh: notice edits made by agents or other tabs ----
+  let lastMeta = null;
+  let lastRev = null;
+  let selfWriteUntil = 0;
+
+  function markSelfWrite() {
+    selfWriteUntil = Date.now() + 4000;
+  }
+
+  async function syncMeta() {
+    if (!current) {
+      lastMeta = null;
+      return;
+    }
+    try {
+      const m = await api("/api/meta?path=" + encodeURIComponent(current));
+      if (current === m.path) {
+        lastMeta = m;
+        lastRev = m.rev;
+      }
+    } catch {
+      lastMeta = null;
+    }
+  }
+
+  async function pollChanges() {
+    if (!current || dirty || saving || needLogin || document.visibilityState === "hidden") return;
+    let m;
+    try {
+      m = await api("/api/meta?path=" + encodeURIComponent(current));
+    } catch {
+      return;
+    }
+    if (m.path !== current) return;
+    const self = Date.now() < selfWriteUntil;
+    if (m.rev !== lastRev) {
+      const first = lastRev === null;
+      lastRev = m.rev;
+      if (!first && !self) reloadTreeQuietly();
+    }
+    const prev = lastMeta;
+    lastMeta = m;
+    if (!prev || prev.path !== m.path || self) return;
+    if (prev.mtime === m.mtime && prev.size === m.size) return;
+    try {
+      const note = await api("/api/note?path=" + encodeURIComponent(m.path));
+      rememberNote(note.path, note.content);
+      if (note.content !== savedContent) {
+        content = note.content;
+        savedContent = note.content;
+        dirty = false;
+        toastMsg(t("note.updated"));
+      }
+    } catch {}
+  }
+
   function onInput() {
     dirty = content !== savedContent;
     scheduleSave();
@@ -395,6 +460,7 @@
         await api("/api/mkdir", { method: "POST", ...jsonBody({ path }) });
       }
       showNew = false;
+      markSelfWrite();
       skipRoute = true;
       try {
         await loadTree();
@@ -432,6 +498,7 @@
       noteCache.delete(current);
       noteCache.delete(withSpace(target));
       renaming = false;
+      markSelfWrite();
       skipRoute = true;
       try {
         await loadTree();
@@ -450,6 +517,7 @@
     try {
       await api("/api/delete", { method: "POST", ...jsonBody({ path: current }) });
       noteCache.delete(current);
+      markSelfWrite();
       current = "";
       content = "";
       savedContent = "";
@@ -528,6 +596,7 @@
       captureText = "";
       toastMsg(t("capture.saved"));
       noteCache.delete(r.path);
+      markSelfWrite();
       await reloadTreeQuietly();
       try {
         const note = await api("/api/note?path=" + encodeURIComponent(r.path));
@@ -639,9 +708,16 @@
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("hashchange", route);
+    const poll = setInterval(pollChanges, 4000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") pollChanges();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("hashchange", route);
+      document.removeEventListener("visibilitychange", onVisible);
+      clearInterval(poll);
     };
   });
 </script>
@@ -771,7 +847,7 @@
       <button class="icon-btn" title={t("theme.title", themeLabel)} on:click={cycleTheme}>
         <Icon name={themeIcon} />
       </button>
-      <button class="icon-btn" title={t("app.settings")} on:click={() => (settingsOpen = true)}>
+      <button class="icon-btn" title={t("app.settings")} on:click={openSettings}>
         <Icon name="settings" />
       </button>
       <button class="icon-btn" title={t("app.upload")} on:click={() => fileInput.click()}><Icon name="upload" /></button>
@@ -875,72 +951,18 @@
   </div>
 {/if}
 
-{#if settingsOpen}
-  <div
-    class="overlay"
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    on:click|self={() => (settingsOpen = false)}
-    on:keydown={(e) => {
-      if (e.key === "Escape") settingsOpen = false;
-    }}
-  >
-    <div class="card settings">
-      <div class="settings-head">
-        <h2>{t("settings.title")}</h2>
-        <button class="icon-btn" title={t("settings.close")} on:click={() => (settingsOpen = false)}>
-          <Icon name="x" />
-        </button>
-      </div>
-
-      <section>
-        <h3>{t("settings.appearance")}</h3>
-        <div class="settings-label">{t("settings.theme")}</div>
-        <div class="segment">
-          {#each ["system", "light", "dark"] as mode (mode)}
-            <button class:active={theme === mode} on:click={() => { theme = mode; applyTheme(); }}>
-              {t("theme." + mode)}
-            </button>
-          {/each}
-        </div>
-        <div class="settings-label">{t("settings.accent")}</div>
-        <div class="swatches">
-          <button class:active={accent === "auto"} title={t("settings.auto")} on:click={() => { accent = "auto"; applyAccent(); }}>
-            <span class="swatch auto"></span>
-          </button>
-          {#each ACCENTS as a (a.id)}
-            <button
-              class:active={accent === a.color}
-              title={a.id}
-              style={`--sw:${a.color}`}
-              on:click={() => { accent = a.color; applyAccent(); }}
-            >
-              <span class="swatch"></span>
-            </button>
-          {/each}
-          <label class="custom-color" title={t("settings.custom")}>
-            <input
-              type="color"
-              value={accent === "auto" ? "#000000" : accent}
-              on:input={(e) => { accent = e.currentTarget.value; applyAccent(); }}
-            />
-          </label>
-        </div>
-      </section>
-
-      <section>
-        <h3>{t("settings.language")}</h3>
-        <div class="segment">
-          <button class:active={lang === "system"} on:click={() => { lang = "system"; applyLang(); }}>
-            {t("settings.languageSystem")}
-          </button>
-          <button class:active={lang === "zh"} on:click={() => { lang = "zh"; applyLang(); }}>中文</button>
-          <button class:active={lang === "en"} on:click={() => { lang = "en"; applyLang(); }}>English</button>
-        </div>
-      </section>
-    </div>
-  </div>
+{#if settingsOpen && settingsComp}
+  <svelte:component
+    this={settingsComp}
+    {t}
+    {theme}
+    {accent}
+    {lang}
+    onTheme={(mode) => { theme = mode; applyTheme(); }}
+    onAccent={(color) => { accent = color; applyAccent(); }}
+    onLang={(value) => { lang = value; applyLang(); }}
+    onClose={() => (settingsOpen = false)}
+  />
 {/if}
 
 {#if toast}

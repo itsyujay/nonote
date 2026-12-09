@@ -287,6 +287,58 @@ impl Vault {
         self.write_note(rel, &text)
     }
 
+    /// Replace an exact substring of a note. Without `all`, the old text must
+    /// match exactly once so an agent cannot silently edit the wrong place.
+    pub fn replace_in_note(
+        &self,
+        rel: &str,
+        old: &str,
+        new: &str,
+        all: bool,
+    ) -> Result<usize, AppError> {
+        if old.is_empty() {
+            return Err(AppError::BadRequest("old text must not be empty".into()));
+        }
+        let text = self.read_note(rel)?;
+        let count = text.matches(old).count();
+        if count == 0 {
+            return Err(AppError::NotFound("old text not found".into()));
+        }
+        if count > 1 && !all {
+            return Err(AppError::Conflict(format!(
+                "old text matches {count} times; make it unique or pass all = true"
+            )));
+        }
+        let updated = if all {
+            text.replace(old, new)
+        } else {
+            text.replacen(old, new, 1)
+        };
+        self.write_note(rel, &updated)?;
+        Ok(if all { count } else { 1 })
+    }
+
+    /// (mtime_ms, size) of a stored file, for cheap change detection.
+    pub fn stamp(&self, rel: &str) -> Result<(u64, u64), AppError> {
+        let (idx, inner) = self.split(rel)?;
+        let s = &self.spaces[idx];
+        let p = s
+            .root
+            .join(inner.replace('/', std::path::MAIN_SEPARATOR_STR));
+        let canon = std::fs::canonicalize(&p)?;
+        if !canon.starts_with(&s.root_canon) {
+            return Err(AppError::BadRequest("path escapes the space".into()));
+        }
+        let meta = std::fs::metadata(canon)?;
+        let ms = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        Ok((ms, meta.len()))
+    }
+
     pub fn tree(&self) -> Result<Vec<Node>, AppError> {
         if !self.multihost() {
             let s = &self.spaces[0];
@@ -799,6 +851,23 @@ mod tests {
         v.append_block("notes/Journal/new.md", "plain").unwrap();
         assert_eq!(v.read_note("notes/Journal/new.md").unwrap(), "plain\n");
         assert!(v.append_block("notes/Journal/day.md", "  ").is_err());
+    }
+
+    #[test]
+    fn replace_is_exact_and_unique() {
+        let dir = TempDir::new().unwrap();
+        let cfg = cfg_one(dir.path(), false);
+        let v = Vault::new(&cfg, dir.path()).unwrap();
+        v.write_note("notes/a.md", "x y x").unwrap();
+        assert!(v.replace_in_note("notes/a.md", "x", "z", false).is_err());
+        assert!(v.replace_in_note("notes/a.md", "q", "z", false).is_err());
+        assert!(v.replace_in_note("notes/a.md", "", "z", false).is_err());
+        assert_eq!(v.replace_in_note("notes/a.md", "y", "YY", false).unwrap(), 1);
+        assert_eq!(v.read_note("notes/a.md").unwrap(), "x YY x");
+        assert_eq!(v.replace_in_note("notes/a.md", "x", "z", true).unwrap(), 2);
+        assert_eq!(v.read_note("notes/a.md").unwrap(), "z YY z");
+        let (mtime, size) = v.stamp("notes/a.md").unwrap();
+        assert!(size == 6 && mtime > 0, "size={size} mtime={mtime}");
     }
 
     #[test]

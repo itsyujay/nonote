@@ -57,6 +57,7 @@ export const messages = {
     "capture.openToday": "打开今日笔记",
     "capture.saved": "已记到今日",
     "capture.failed": "没存上：{0}",
+    "note.updated": "笔记在别处被更新，已刷新",
     "confirm.delete": "删除 {0}？",
   },
   en: {
@@ -117,6 +118,7 @@ export const messages = {
     "capture.openToday": "Open today's note",
     "capture.saved": "Saved to today",
     "capture.failed": "Could not save: {0}",
+    "note.updated": "Note changed elsewhere — refreshed",
     "confirm.delete": "Delete {0}?",
   },
 };

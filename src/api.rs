@@ -33,6 +33,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/today", post(today_note))
         .route("/api/capture", post(capture_text))
         .route("/api/search", get(search))
+        .route("/api/meta", get(note_meta))
+        .route("/api/append", post(append_note))
+        .route("/api/edit", post(edit_note))
         .route("/api/render", get(render_note))
         .route("/api/upload", post(upload))
         .route("/api/attachments", get(attachments))
@@ -284,6 +287,59 @@ async fn capture_text(
     state.vault.append_block(&path, &block)?;
     state.reindex();
     Ok(Json(json!({ "ok": true, "path": path })))
+}
+
+#[derive(Deserialize)]
+struct MetaQuery {
+    path: String,
+}
+
+async fn note_meta(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<MetaQuery>,
+) -> Result<Json<Value>, AppError> {
+    let (mtime, size) = state.vault.stamp(&q.path)?;
+    Ok(Json(json!({
+        "path": q.path,
+        "mtime": mtime,
+        "size": size,
+        "rev": state.revision()
+    })))
+}
+
+#[derive(Deserialize)]
+struct AppendBody {
+    path: String,
+    text: String,
+}
+
+async fn append_note(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<AppendBody>,
+) -> Result<Json<Value>, AppError> {
+    state.vault.append_block(&body.path, &body.text)?;
+    state.reindex();
+    Ok(Json(json!({ "ok": true, "path": body.path })))
+}
+
+#[derive(Deserialize)]
+struct EditBody {
+    path: String,
+    old: String,
+    new: String,
+    #[serde(default)]
+    all: bool,
+}
+
+async fn edit_note(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<EditBody>,
+) -> Result<Json<Value>, AppError> {
+    let count = state
+        .vault
+        .replace_in_note(&body.path, &body.old, &body.new, body.all)?;
+    state.reindex();
+    Ok(Json(json!({ "ok": true, "path": body.path, "replacements": count })))
 }
 
 #[derive(Deserialize)]
