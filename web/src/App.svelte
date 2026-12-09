@@ -91,6 +91,13 @@
     localStorage.setItem("nonote.accent", accent);
   }
 
+  async function uploadImage(file) {
+    const form = new FormData();
+    form.append("file", file);
+    const result = await api("/api/upload", { method: "POST", body: form });
+    return result.url;
+  }
+
   function ensureEditor() {
     if (!editorPromise) {
       editorPromise = import("./next/NextEditor.svelte").then((m) => {
@@ -542,6 +549,7 @@
           value={content}
           source={sourceMode}
           space={activeSpace}
+          onUpload={uploadImage}
           onChange={(v) => {
             content = v;
             onInput();

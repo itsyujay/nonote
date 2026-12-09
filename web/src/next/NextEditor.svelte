@@ -6,6 +6,7 @@
   export let onChange = () => {};
   export let source = false;
   export let space = "";
+  export let onUpload = null;
 
   let root;
   let blocks = parse(value);
@@ -17,6 +18,8 @@
   let history = [];
   let future = [];
   let currentSnapshot = serialize(blocks);
+  let activeCell = null;
+  let allRange = null;
 
   function record() {
     if (history[history.length - 1] !== currentSnapshot) {
@@ -114,6 +117,159 @@
     return div.innerHTML;
   }
 
+  function editableOf(node) {
+    if (!node) return null;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    return el && el.closest ? el.closest(".editable") : null;
+  }
+
+  function crossBlockSelection() {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (range.collapsed) return null;
+    const startEd = editableOf(range.startContainer);
+    const endEd = editableOf(range.endContainer);
+    if (!startEd || !endEd || startEd === endEd) return null;
+    if (!root.contains(startEd) || !root.contains(endEd)) return null;
+    return { range, startEd, endEd };
+  }
+
+  function selectionCoversAll(range) {
+    if (!allRange) return false;
+    try {
+      return (
+        range.compareBoundaryPoints(Range.START_TO_START, allRange) <= 0 &&
+        range.compareBoundaryPoints(Range.END_TO_END, allRange) >= 0
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function selectionCoversElement(range, el) {
+    const whole = document.createRange();
+    whole.selectNodeContents(el);
+    try {
+      return (
+        range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0 &&
+        range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function replaceSelection(textToInsert) {
+    const hit = crossBlockSelection();
+    if (!hit) return false;
+    const { range, startEd, endEd } = hit;
+    const i = blocks.findIndex((b) => b.id === startEd.dataset.id);
+    const j = blocks.findIndex((b) => b.id === endEd.dataset.id);
+    if (i < 0 || j < 0 || j <= i) return false;
+    const before = document.createRange();
+    before.selectNodeContents(startEd);
+    before.setEnd(range.startContainer, range.startOffset);
+    const after = document.createRange();
+    after.selectNodeContents(endEd);
+    after.setStart(range.endContainer, range.endOffset);
+    const text = htmlToInline(rangeHtml(before)) + textToInsert + htmlToInline(rangeHtml(after));
+    const head = blocks[i];
+    const texty = ["paragraph", "heading", "bullet", "ordered", "task", "quote"].includes(head.type);
+    const merged = texty
+      ? { ...head, text }
+      : { id: head.id, type: "paragraph", text, depth: 0 };
+    if (!text) Object.assign(merged, { type: "paragraph", depth: 0, checked: false });
+    blocks = [...blocks.slice(0, i), merged, ...blocks.slice(j + 1)];
+    commit();
+    focusBlock(merged.id, "end");
+    return true;
+  }
+
+  function blockMarkdown(block) {
+    const pad = "  ".repeat(block.depth || 0);
+    switch (block.type) {
+      case "heading":
+        return `${"#".repeat(block.level || 1)} ${block.text}`;
+      case "bullet":
+        return `${pad}- ${block.text}`;
+      case "ordered":
+        return `${pad}1. ${block.text}`;
+      case "task":
+        return `${pad}- [${block.checked ? "x" : " "}] ${block.text}`;
+      case "quote":
+        return `> ${block.text}`;
+      case "code":
+        return "```" + (block.lang || "") + "\n" + block.text + "\n```";
+      case "hr":
+        return "---";
+      case "image":
+        return `![${block.alt || ""}](${block.src || ""})`;
+      case "table": {
+        const row = (cells) => `| ${cells.join(" | ")} |`;
+        const align = block.align && block.align.length ? block.align : block.header.map(() => "---");
+        return [row(block.header), row(align), ...block.rows.map(row)].join("\n");
+      }
+      default:
+        return block.text;
+    }
+  }
+
+  function selectionMarkdown() {
+    const hit = crossBlockSelection();
+    if (!hit) return null;
+    if (selectionCoversAll(hit.range)) return serialize(blocks).replace(/\n$/, "");
+    const frag = hit.range.cloneContents();
+    const out = [];
+    let prevList = false;
+    frag.childNodes.forEach((node) => {
+      if (node.nodeType !== 1 || !node.classList || !node.classList.contains("next-block")) return;
+      const block = blocks.find((b) => b.id === node.dataset.id);
+      if (!block) return;
+      const editable = node.querySelector(".editable");
+      let value = block;
+      if (editable) {
+        value =
+          block.type === "code"
+            ? { ...block, text: editable.textContent }
+            : { ...block, text: htmlToInline(editable.innerHTML) };
+      }
+      const isList = value.type === "bullet" || value.type === "ordered" || value.type === "task";
+      if (out.length && !(isList && prevList)) out.push("");
+      out.push(blockMarkdown(value));
+      prevList = isList;
+    });
+    return out.join("\n");
+  }
+
+  function handleCopy(event) {
+    if (source) return;
+    const md = selectionMarkdown();
+    if (md === null) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", md);
+    event.clipboardData.setData("text/markdown", md);
+  }
+
+  function clearDocument() {
+    blocks = [{ id: `n${nid++}`, type: "paragraph", text: "" }];
+    allRange = null;
+    commit();
+    focusBlock(blocks[0].id, "end");
+  }
+
+  function handleCut(event) {
+    if (source) return;
+    const md = selectionMarkdown();
+    if (md === null) return;
+    event.preventDefault();
+    event.clipboardData.setData("text/plain", md);
+    event.clipboardData.setData("text/markdown", md);
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && selectionCoversAll(sel.getRangeAt(0))) clearDocument();
+    else replaceSelection("");
+  }
+
   function splitAtCaret(el) {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return ["", ""];
@@ -151,6 +307,22 @@
     sel.addRange(range);
   }
 
+  export function focus() {
+    const first = blocks[0];
+    if (first) focusBlock(first.id, "start");
+  }
+
+  export function insert(text) {
+    const cleaned = (text || "").trim();
+    if (!cleaned) return;
+    const added = parse(cleaned);
+    const index = currentBlockIndex();
+    blocks.splice(index + 1, 0, ...added);
+    blocks = [...blocks];
+    commit();
+    focusBlock(added[added.length - 1].id, "end");
+  }
+
 
   function imageSrc(src) {
     if (!src || /^(https?:|data:|\/)/.test(src)) return src;
@@ -164,15 +336,142 @@
     emit();
   }
 
+  function imageFromDataTransfer(dt) {
+    if (!dt) return null;
+    const items = dt.items ? Array.from(dt.items) : [];
+    const item = items.find((i) => i.kind === "file" && i.type.startsWith("image/"));
+    if (item) return item.getAsFile();
+    const files = dt.files ? Array.from(dt.files) : [];
+    return files.find((f) => f.type.startsWith("image/")) || null;
+  }
+
+  function currentBlockIndex() {
+    const active = document.activeElement;
+    if (!active) return blocks.length - 1;
+    const host = active.closest ? active.closest(".next-block") : null;
+    const el = host ? host.querySelector("[data-id]") : null;
+    const id = el ? el.dataset.id : null;
+    const index = blocks.findIndex((b) => b.id === id);
+    return index >= 0 ? index : blocks.length - 1;
+  }
+
+  async function insertImage(file) {
+    if (!file || !onUpload) return;
+    const url = await onUpload(file);
+    if (!url) return;
+    const index = currentBlockIndex();
+    const image = {
+      id: `n${nid++}`,
+      type: "image",
+      alt: file.name.replace(/\.[^.]+$/, ""),
+      src: url,
+    };
+    blocks.splice(index + 1, 0, image);
+    blocks = [...blocks];
+    commit();
+    focusBlock(image.id, "end");
+  }
+
+  async function handlePaste(event) {
+    if (source) return;
+    const file = imageFromDataTransfer(event.clipboardData);
+    if (file) {
+      event.preventDefault();
+      await insertImage(file);
+      return;
+    }
+    const text = event.clipboardData && event.clipboardData.getData("text/plain");
+    if (text && crossBlockSelection()) {
+      event.preventDefault();
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && selectionCoversAll(sel.getRangeAt(0))) {
+        blocks = parse(text);
+        allRange = null;
+        commit();
+        focusBlock(blocks[0] && blocks[0].id, "end");
+      } else {
+        replaceSelection(text.replace(/\s*\n\s*/g, " "));
+      }
+    }
+  }
+
+  async function handleDrop(event) {
+    if (source) return;
+    const file = imageFromDataTransfer(event.dataTransfer);
+    if (!file) return;
+    event.preventDefault();
+    await insertImage(file);
+  }
+
+  function deleteRow(block) {
+    if (!activeCell || activeCell.blockId !== block.id || activeCell.kind !== "r") return;
+    block.rows.splice(activeCell.r, 1);
+    activeCell = null;
+    blocks = [...blocks];
+    commit();
+  }
+
+  function deleteColumn(block) {
+    if (!activeCell || activeCell.blockId !== block.id) return;
+    const c = activeCell.c;
+    block.header.splice(c, 1);
+    block.align.splice(c, 1);
+    block.rows.forEach((r) => r.splice(c, 1));
+    activeCell = null;
+    blocks = [...blocks];
+    commit();
+  }
+
   function onRootKeydown(event) {
     if (source) return;
+    const active = document.activeElement;
+    const inCell = active && active.closest && active.closest(".next-table");
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "a") {
+      if (inCell) return;
+      event.preventDefault();
+      const sel = window.getSelection();
+      const current = sel && sel.rangeCount ? editableOf(sel.anchorNode) : null;
+      if (current && !selectionCoversElement(sel.getRangeAt(0), current)) {
+        const body = document.createRange();
+        body.selectNodeContents(current);
+        sel.removeAllRanges();
+        sel.addRange(body);
+        allRange = null;
+        return;
+      }
+      const els = Array.from(root.querySelectorAll(".editable"));
+      if (!els.length) return;
+      const range = document.createRange();
+      range.setStart(els[0], 0);
+      const last = els[els.length - 1];
+      range.setEnd(last, last.childNodes.length);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      allRange = range.cloneRange();
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "z") {
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
-    } else if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
+      return;
+    }
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "y") {
       event.preventDefault();
       redo();
+      return;
+    }
+    if (crossBlockSelection() && !event.ctrlKey && !event.metaKey && !event.altKey && !event.isComposing) {
+      if (event.key.length === 1) {
+        event.preventDefault();
+        replaceSelection(event.key);
+        return;
+      }
+      if (event.key === "Backspace" || event.key === "Delete" || event.key === "Enter") {
+        event.preventDefault();
+        replaceSelection("");
+        return;
+      }
     }
   }
 
@@ -300,7 +599,7 @@
   });
 </script>
 
-<div class="next-editor" bind:this={root} on:keydown={onRootKeydown}>
+<div class="next-editor" bind:this={root} on:keydown={onRootKeydown} on:paste={handlePaste} on:copy={handleCopy} on:cut={handleCut} on:drop={handleDrop} on:dragover|preventDefault>
   {#if source}
     <textarea
       class="next-source"
@@ -314,6 +613,7 @@
         <div
           class="next-block"
           data-type={block.type}
+          data-id={block.id}
           data-level={block.level || ""}
           style={`margin-left:${(block.depth || 0) * 18}px`}
         >
@@ -324,6 +624,8 @@
               <div class="next-table-tools">
                 <button type="button" on:click={() => addRow(block)}>+ row</button>
                 <button type="button" on:click={() => addColumn(block)}>+ col</button>
+                <button type="button" on:click={() => deleteRow(block)}>- row</button>
+                <button type="button" on:click={() => deleteColumn(block)}>- col</button>
               </div>
               <div class="next-table-wrap">
               <table class="next-table">
@@ -333,6 +635,7 @@
                       <th
                         contenteditable="true"
                         role="textbox" tabindex="-1"
+                        on:focus={() => (activeCell = { blockId: block.id, kind: "h", r: 0, c })}
                         on:input={(e) => updateCell(block, "h", 0, c, e)}
                         on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                       >{@html inlineToHtml(cell)}</th>
@@ -346,6 +649,7 @@
                         <td
                           contenteditable="true"
                           role="textbox" tabindex="-1"
+                          on:focus={() => (activeCell = { blockId: block.id, kind: "r", r, c })}
                           on:input={(e) => updateCell(block, "r", r, c, e)}
                           on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
                         >{@html inlineToHtml(cell)}</td>
