@@ -34,6 +34,10 @@
   let renaming = false;
   let renameName = "";
   let renameError = "";
+  let renameTarget = "";
+  let menuFor = null;
+  let menuX = 0;
+  let menuY = 0;
   let toast = "";
   let toastTimer;
   let searchTimer;
@@ -584,62 +588,102 @@
     }
   }
 
-  function openRename() {
-    if (!current) return;
-    const file = current.split("/").pop();
-    renameName = current.endsWith(".md") ? file.replace(/\.md$/i, "") : file;
+  function openRename(path = current) {
+    if (!path) return;
+    renameTarget = path;
+    const file = path.split("/").pop();
+    renameName = path.endsWith(".md") ? file.replace(/\.md$/i, "") : file;
     renameError = "";
     renaming = true;
   }
 
   async function submitRename() {
     const name = renameName.trim();
-    if (!name || !current) return;
+    const source = renameTarget;
+    if (!name || !source) return;
     if (dirty) await save();
-    const dir = current.includes("/") ? current.slice(0, current.lastIndexOf("/") + 1) : "";
+    const isNote = source.endsWith(".md");
+    const dir = source.includes("/") ? source.slice(0, source.lastIndexOf("/") + 1) : "";
     let target = name.includes("/") ? name : dir + name;
-    if (current.endsWith(".md") && !/\.md$/i.test(target)) target += ".md";
+    if (isNote && !/\.md$/i.test(target)) target += ".md";
     target = withSpace(target);
-    if (target === current) {
+    if (target === source) {
       renaming = false;
       return;
     }
+    const nextOpen =
+      current === source
+        ? target
+        : current.startsWith(source + "/")
+          ? target + current.slice(source.length)
+          : null;
     try {
-      await api("/api/move", { method: "POST", ...jsonBody({ from: current, to: target }) });
-      noteCache.delete(current);
-      noteCache.delete(withSpace(target));
+      await api("/api/move", { method: "POST", ...jsonBody({ from: source, to: target }) });
+      noteCache.delete(source);
+      noteCache.delete(target);
       renaming = false;
       markSelfWrite();
+      if (nextOpen) current = "";
       skipRoute = true;
       try {
         await loadTree();
       } finally {
         skipRoute = false;
       }
-      await openNote(target, true);
+      if (nextOpen) await openNote(nextOpen, true);
     } catch (e) {
       renameError = e.message;
     }
   }
 
-  async function removeCurrent() {
-    if (!current) return;
-    if (!confirm(t("confirm.delete", current))) return;
+  function openRowMenu(event, node) {
+    event.stopPropagation();
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    menuFor = node;
+    menuX = Math.min(rect.right + 4, window.innerWidth - 168);
+    menuY = Math.min(rect.bottom + 4, window.innerHeight - 96);
+  }
+
+  function closeMenu() {
+    menuFor = null;
+  }
+
+  function clearOpenNote() {
+    current = "";
+    content = "";
+    savedContent = "";
+    dirty = false;
+    backlinks = [];
+    backlinksPath = "";
+    if (location.hash) history.replaceState(null, "", "#/");
+  }
+
+  async function openFallback() {
+    const node = flat.find((n) => n.kind === "note");
+    if (node) await openNote(node.path, true);
+  }
+
+  async function deleteNode(path) {
+    if (!path) return;
+    if (!confirm(t("confirm.delete", path))) return;
     try {
-      await api("/api/delete", { method: "POST", ...jsonBody({ path: current }) });
-      noteCache.delete(current);
+      await api("/api/delete", { method: "POST", ...jsonBody({ path }) });
+      noteCache.delete(path);
       markSelfWrite();
-      current = "";
-      content = "";
-      savedContent = "";
-      dirty = false;
-      backlinks = [];
-      backlinksPath = "";
-      await loadTree();
+      const affected = current === path || current.startsWith(path + "/");
+      if (affected) clearOpenNote();
+      await reloadTreeQuietly();
+      if (affected) await openFallback();
       toastMsg(t("toast.deleted"));
     } catch (e) {
       toastMsg(e.message);
     }
+  }
+
+  async function removeCurrent() {
+    if (!current) return;
+    await deleteNode(current);
   }
 
   async function onFile(e) {
@@ -920,6 +964,7 @@
       if (e.key === "Escape") {
         previewSrc = "";
         attachmentsOpen = false;
+        closeMenu();
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
@@ -1030,7 +1075,10 @@
           class="row"
           class:active={node.path === current}
           style={`padding-left:${8 + node.depth * 14}px`}
-          on:click={() => openTreeRow(node)}
+          on:click={(e) => {
+            if (e.target.closest && e.target.closest(".row-more")) return;
+            openTreeRow(node);
+          }}
           on:mouseenter={() => node.kind === "note" && hoverPrefetch(node.path)}
           on:focus={() => node.kind === "note" && hoverPrefetch(node.path)}
         >
@@ -1040,6 +1088,16 @@
             <span class="spacer"></span>
           {/if}
           <span class="name">{node.name}</span>
+          <span
+            class="row-more"
+            role="button"
+            tabindex="-1"
+            title={t("app.more")}
+            on:click={(e) => openRowMenu(e, node)}
+            on:keydown={(e) => {
+              if (e.key === "Enter" || e.key === " ") openRowMenu(e, node);
+            }}
+          ><Icon name="dots" size={14} /></span>
         </button>
       {/each}
     </div>
@@ -1100,7 +1158,7 @@
       </button>
       <button class="icon-btn" title={t("app.upload")} on:click={() => fileInput.click()}><Icon name="upload" /></button>
       <button class="icon-btn" title={t("attach.title")} on:click={openAttachments}><Icon name="paperclip" /></button>
-      <button class="icon-btn" title={t("app.rename")} on:click={openRename}><Icon name="pencil" /></button>
+      <button class="icon-btn" title={t("app.rename")} on:click={() => openRename()}><Icon name="pencil" /></button>
       <button class="icon-btn danger" title={t("app.delete")} on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
     </header>
@@ -1266,6 +1324,29 @@
 {#if previewSrc}
   <div class="lightbox" role="dialog" aria-modal="true" tabindex="-1" on:click={() => (previewSrc = "")}>
     <img src={previewSrc} alt="" />
+  </div>
+{/if}
+
+{#if menuFor}
+  <button type="button" class="menu-scrim" aria-label={t("settings.close")} on:click={closeMenu}></button>
+  <div class="row-menu" role="menu" style={`left:${menuX}px; top:${menuY}px`}>
+    <button
+      role="menuitem"
+      on:click={() => {
+        const path = menuFor.path;
+        closeMenu();
+        openRename(path);
+      }}
+    >{t("app.rename")}</button>
+    <button
+      role="menuitem"
+      class="danger"
+      on:click={() => {
+        const path = menuFor.path;
+        closeMenu();
+        deleteNode(path);
+      }}
+    >{t("app.delete")}</button>
   </div>
 {/if}
 

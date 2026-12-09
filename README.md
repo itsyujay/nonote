@@ -10,7 +10,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
 - **Self-built editor** — our own block parser + contenteditable; 7.2 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
-- **Real folder tree** — create, nest, move and delete folders and notes.
+- **Real folder tree** — create, nest and move folders and notes; hover a row for rename/delete, folders included, and deleting the open note opens the first remaining one.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `append_note`, `edit_note`, `search_notes`, `move_path`, `create_folder`, `delete_path`, `list_attachments`.
 - **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move.
 - **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.

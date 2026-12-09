@@ -139,8 +139,31 @@ button { cursor: pointer; }
   padding: 6px 8px; border-radius: 7px; text-align: left;
   font-size: 13.5px; line-height: 1.25; min-height: 30px;
   transition: background 100ms ease, color 100ms ease;
+  position: relative;
 }
 .row:hover { background: var(--hover); }
+.row-more {
+  margin-left: auto; width: 22px; height: 22px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 5px; color: var(--faint); opacity: 0;
+  transition: opacity 90ms ease, background 90ms ease;
+}
+.row:hover .row-more, .row:focus-visible .row-more { opacity: 1; }
+.row-more:hover { background: var(--panel-2); color: var(--text); }
+@media (hover: none) { .row-more { opacity: 1; } }
+
+.menu-scrim { position: fixed; inset: 0; z-index: 40; background: transparent; border: 0; padding: 0; }
+.row-menu {
+  position: fixed; z-index: 41; min-width: 148px; padding: 4px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 9px; box-shadow: var(--shadow); display: flex; flex-direction: column;
+}
+.row-menu button {
+  text-align: left; border: 0; background: transparent; color: var(--text);
+  font-size: 13px; padding: 7px 10px; border-radius: 6px;
+}
+.row-menu button:hover { background: var(--hover); }
+.row-menu button.danger { color: var(--danger); }
 .row.active { background: var(--accent-soft); color: var(--text); }
 .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .caret {
