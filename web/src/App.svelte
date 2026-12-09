@@ -29,6 +29,7 @@
   let searchTimer;
   let saveTimer;
   let theme = "system";
+  let sourceMode = false;
   let fileInput;
   let editorRef;
   let editorComp = null;
@@ -47,6 +48,11 @@
   function cycleTheme() {
     theme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
     applyTheme();
+  }
+
+  function toggleSource() {
+    sourceMode = !sourceMode;
+    localStorage.setItem("nonote.source", sourceMode ? "1" : "0");
   }
 
   function ensureEditor() {
@@ -354,6 +360,7 @@
 
   onMount(() => {
     theme = localStorage.getItem("nonote.theme") || "system";
+    sourceMode = localStorage.getItem("nonote.source") === "1";
     applyTheme();
     boot();
     const onKey = (e) => {
@@ -473,6 +480,9 @@
           <span class="label">{saving ? "保存中" : "有改动"}</span>
         </span>
       {/if}
+      <button class="icon-btn" class:active={sourceMode} title={sourceMode ? "渲染模式" : "源码模式"} on:click={toggleSource}>
+        <Icon name="code" />
+      </button>
       <button class="icon-btn" title={`主题：${themeLabel}`} on:click={cycleTheme}>
         <Icon name={themeIcon} />
       </button>
@@ -487,6 +497,7 @@
           this={editorComp}
           bind:this={editorRef}
           value={content}
+          source={sourceMode}
           onChange={(v) => {
             content = v;
             onInput();

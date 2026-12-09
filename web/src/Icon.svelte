@@ -36,6 +36,8 @@
   {:else if name === "monitor"}
     <rect x="2" y="3" width="20" height="14" rx="2" />
     <path d="M8 21h8M12 17v4" />
+  {:else if name === "code"}
+    <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />
   {:else if name === "upload"}
     <path d="M12 16V4m0 0 4 4m-4-4-4 4M4 20h16" />
   {:else if name === "folder"}

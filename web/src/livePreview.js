@@ -48,6 +48,57 @@ class TaskWidget extends WidgetType {
   }
 }
 
+function appendInline(parent, text) {
+  const re = /(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|_[^_]+_|\[[^\]]+\]\([^)]+\)|\[\[[^\]]+\]\])/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const tok = m[0];
+    if (tok.startsWith("`")) {
+      const el = document.createElement("code");
+      el.textContent = tok.slice(1, -1);
+      parent.appendChild(el);
+    } else if (tok.startsWith("**")) {
+      const el = document.createElement("strong");
+      el.textContent = tok.slice(2, -2);
+      parent.appendChild(el);
+    } else if (tok.startsWith("~~")) {
+      const el = document.createElement("s");
+      el.textContent = tok.slice(2, -2);
+      parent.appendChild(el);
+    } else if (tok.startsWith("*")) {
+      const el = document.createElement("em");
+      el.textContent = tok.slice(1, -1);
+      parent.appendChild(el);
+    } else if (tok.startsWith("_")) {
+      const el = document.createElement("em");
+      el.textContent = tok.slice(1, -1);
+      parent.appendChild(el);
+    } else if (tok.startsWith("[[")) {
+      const inner = tok.slice(2, -2);
+      const [target, label] = inner.split("|");
+      const el = document.createElement("span");
+      el.className = "cm-wikilink";
+      el.textContent = label || target;
+      parent.appendChild(el);
+    } else if (tok.startsWith("[")) {
+      const mm = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(tok);
+      if (mm) {
+        const a = document.createElement("a");
+        a.textContent = mm[1];
+        a.href = mm[2];
+        a.rel = "noopener";
+        parent.appendChild(a);
+      } else {
+        parent.appendChild(document.createTextNode(tok));
+      }
+    }
+    last = m.index + tok.length;
+  }
+  if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+}
+
 class TableWidget extends WidgetType {
   constructor(raw, from) {
     super();
@@ -64,13 +115,19 @@ class TableWidget extends WidgetType {
     const table = document.createElement("table");
     const lines = this.raw.trim().split("\n").filter((l) => l.trim());
     const cells = (line) =>
-      line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      line
+        .trim()
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .replace(/\\\|/g, "\u0000")
+        .split("|")
+        .map((c) => c.trim().replace(/\u0000/g, "|"));
     if (lines.length) {
       const thead = document.createElement("thead");
       const tr = document.createElement("tr");
       for (const cell of cells(lines[0])) {
         const th = document.createElement("th");
-        th.textContent = cell;
+        appendInline(th, cell);
         tr.appendChild(th);
       }
       thead.appendChild(tr);
@@ -81,7 +138,7 @@ class TableWidget extends WidgetType {
       const tr = document.createElement("tr");
       for (const cell of cells(line)) {
         const td = document.createElement("td");
-        td.textContent = cell;
+        appendInline(td, cell);
         tr.appendChild(td);
       }
       tbody.appendChild(tr);
@@ -158,9 +215,8 @@ function build(state) {
         if (start === end) return;
         const line = state.doc.lineAt(start);
         const endLine = state.doc.lineAt(end).number;
-        const activeLine = line.number === cursorLine || overlapsSelection(start, end);
-        const activeBlock =
-          cursorLine >= line.number && cursorLine <= endLine ? true : overlapsSelection(start, end);
+        const activeLine = false;
+        const activeBlock = false;
 
         const heading = /^ATXHeading([1-6])$/.exec(name);
         if (heading) {
@@ -291,7 +347,6 @@ function build(state) {
       const start = from + match.index;
       const end = start + match[0].length;
       const line = state.doc.lineAt(start);
-      if (line.number === cursorLine || overlapsSelection(start, end)) continue;
       deco.push(Decoration.replace({}).range(start, start + 2));
       deco.push(Decoration.replace({}).range(end - 2, end));
       deco.push(Decoration.mark({ class: "cm-wikilink" }).range(start + 2, end - 2));

@@ -1,6 +1,6 @@
 <script>
   import { onMount, afterUpdate } from "svelte";
-  import { EditorState } from "@codemirror/state";
+  import { EditorState, Compartment } from "@codemirror/state";
   import { EditorView, keymap, drawSelection, highlightActiveLine } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown } from "@codemirror/lang-markdown";
@@ -10,10 +10,13 @@
 
   export let value = "";
   export let onChange = () => {};
+  export let source = false;
 
   let host;
   let view;
   let suppress = false;
+  let lastSource = source;
+  const previewCompartment = new Compartment();
 
   function linkAt(v, pos) {
     const tree = syntaxTree(v.state);
@@ -75,7 +78,7 @@
           EditorView.lineWrapping,
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
           markdown({ extensions: [GFM] }),
-          livePreview,
+          previewCompartment.of(source ? [] : livePreview),
           EditorView.domEventHandlers({
             mousedown(event, v) {
               if (event.button !== 0) return false;
@@ -163,6 +166,12 @@
 
   afterUpdate(() => {
     if (!view) return;
+    if (source !== lastSource) {
+      lastSource = source;
+      view.dispatch({
+        effects: previewCompartment.reconfigure(source ? [] : livePreview),
+      });
+    }
     const doc = view.state.doc.toString();
     if (value !== doc) {
       suppress = true;

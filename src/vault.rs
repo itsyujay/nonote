@@ -232,8 +232,12 @@ impl Vault {
         if !inner.ends_with(".md") {
             return Err(AppError::BadRequest("only .md notes are supported".into()));
         }
-        String::from_utf8(self.read_bytes(rel)?)
-            .map_err(|_| AppError::BadRequest("note is not valid UTF-8".into()))
+        let text = String::from_utf8(self.read_bytes(rel)?)
+            .map_err(|_| AppError::BadRequest("note is not valid UTF-8".into()))?;
+        Ok(text
+            .strip_prefix('\u{feff}')
+            .unwrap_or(&text)
+            .to_string())
     }
 
     pub fn write_note(&self, rel: &str, content: &str) -> Result<(), AppError> {
@@ -241,6 +245,7 @@ impl Vault {
         if !inner.ends_with(".md") {
             return Err(AppError::BadRequest("note path must end with .md".into()));
         }
+        let content = content.strip_prefix('\u{feff}').unwrap_or(content);
         self.write_bytes(rel, content.as_bytes())
     }
 
@@ -418,7 +423,10 @@ impl Vault {
                     .position(|s| s.name == space.name)
                     .unwrap_or(0);
                 if let Ok(content) = self.read_inner(idx, &inner) {
-                    if let Ok(text) = String::from_utf8(content) {
+                    if let Ok(mut text) = String::from_utf8(content) {
+                        if let Some(stripped) = text.strip_prefix('\u{feff}') {
+                            text = stripped.to_string();
+                        }
                         let path = if with_space {
                             format!("{}/{}", space.name, inner)
                         } else {

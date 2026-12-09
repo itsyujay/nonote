@@ -93,6 +93,7 @@ button { cursor: pointer; }
   transition: background 120ms ease, color 120ms ease;
 }
 .icon-btn:hover { background: var(--hover); color: var(--text); }
+.icon-btn.active { background: var(--hover); color: var(--text); }
 .icon-btn.danger:hover { color: var(--danger); }
 .icon-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 
@@ -217,6 +218,15 @@ button { cursor: pointer; }
 .cm-table-wrap table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.5; }
 .cm-table-wrap th, .cm-table-wrap td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
 .cm-table-wrap th { background: var(--panel-2); font-weight: 600; }
+.cm-table-wrap strong { font-weight: 650; }
+.cm-table-wrap em { font-style: italic; }
+.cm-table-wrap s { color: var(--muted); }
+.cm-table-wrap code {
+  font-family: var(--mono); font-size: 0.88em; background: var(--code-bg);
+  padding: 1px 4px; border-radius: 4px;
+}
+.cm-table-wrap a { color: var(--text); text-decoration: underline; text-decoration-color: var(--faint); }
+.cm-table-wrap .cm-wikilink { color: var(--text); text-decoration: underline dotted var(--faint); }
 .cm-hr-line { position: relative; margin: 20px 0; }
 .cm-hr-line::before {
   content: ""; position: absolute; left: var(--editor-pad); right: var(--editor-pad);
