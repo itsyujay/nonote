@@ -127,6 +127,18 @@ button { cursor: pointer; }
   white-space: nowrap; font-weight: 550; font-size: 14px;
 }
 .topbar .meta { color: var(--muted); font-size: 12px; }
+.save-state {
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px;
+  border-radius: 7px; background: var(--panel-2); color: var(--muted);
+  font-size: 12px; white-space: nowrap;
+}
+.save-state .dot { width: 6px; height: 6px; border-radius: 50%; background: #e0af68; }
+.save-state.saving .dot { background: var(--accent); animation: savpulse 1s ease-in-out infinite; }
+@keyframes savpulse { 50% { opacity: 0.35; } }
+@media (max-width: 520px) {
+  .save-state .label { display: none; }
+  .save-state { padding: 0 7px; }
+}
 .topbar .crumbs { display: flex; align-items: center; gap: 2px; overflow: hidden; white-space: nowrap; }
 .topbar .crumb {
   background: none; border: 0; padding: 0 1px; font-size: 13px;
@@ -156,6 +168,15 @@ button { cursor: pointer; }
 .cm-wikilink { color: var(--accent); cursor: pointer; }
 .cm-quote { border-left: 3px solid var(--border); padding-left: 12px !important; color: var(--muted); }
 .cm-img { max-width: 100%; border-radius: 8px; display: block; }
+.cm-list-item { padding-left: calc(max(18px, 6vw) + 1.4em) !important; text-indent: -1.4em; }
+.cm-bullet {
+  display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--muted); margin: 0 11px 1px 3px; vertical-align: middle;
+}
+.cm-taskbox {
+  width: 15px; height: 15px; margin: 0 8px 0 1px;
+  vertical-align: -2px; accent-color: var(--accent); cursor: pointer;
+}
 
 .editor-wrap { flex: 1; min-height: 0; display: flex; }
 textarea.editor {

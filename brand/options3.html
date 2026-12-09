@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote · brand round 3</title>
+    <style>
+      :root {
+        --ink: #0E1116;
+        --paper: #F4EFE6;
+        --cream: #E3D7C3;
+        --red: #FF5A3C;
+        --muted: #6b7280;
+        --line: #e6e2da;
+        --bg: #f7f4ee;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 40px; background: var(--bg); color: var(--ink);
+        font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      header { max-width: 1180px; margin: 0 auto 24px; }
+      .eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; }
+      .palette { display: flex; gap: 10px; margin-top: 18px; }
+      .swatch { width: 64px; height: 40px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.06); }
+      .palette span { font-size: 11px; color: var(--muted); display: block; margin-top: 4px; }
+      .grid { max-width: 1180px; margin: 26px auto 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+      .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 24px;
+        display: flex; flex-direction: column; gap: 20px;
+      }
+      .art { display: flex; align-items: flex-end; gap: 22px; }
+      .big { width: 168px; height: 168px; border-radius: 37px; display: block; }
+      .sizes { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 8px; }
+      .s48 { width: 48px; height: 48px; border-radius: 11px; display: block; }
+      .s24 { width: 24px; height: 24px; border-radius: 6px; display: block; }
+      .meta { border-top: 1px solid var(--line); padding-top: 16px; }
+      .letter {
+        display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+        border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 650; margin-right: 8px;
+      }
+      h2 { display: inline; font-size: 17px; letter-spacing: -0.01em; }
+      .meta p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+      .wordmarks { max-width: 1180px; margin: 22px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      .wm {
+        background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px;
+        display: flex; align-items: center; gap: 16px;
+      }
+      .wm img { width: 52px; height: 52px; border-radius: 12px; }
+      .wm .sans { font-size: 34px; font-weight: 650; letter-spacing: -0.05em; }
+      .wm .serif { font-family: Georgia, "Times New Roman", serif; font-size: 34px; font-weight: 500; letter-spacing: -0.025em; }
+      .wm .tag { margin-left: auto; font-size: 11px; color: var(--muted); }
+      .darkbar {
+        max-width: 1180px; margin: 18px auto 0; background: var(--ink); border-radius: 18px;
+        padding: 26px 30px; display: flex; align-items: center; gap: 18px;
+      }
+      .darkbar img { width: 48px; height: 48px; border-radius: 11px; }
+      .darkbar .sans { color: var(--paper); font-size: 30px; font-weight: 650; letter-spacing: -0.05em; }
+      .darkbar .tag { color: #9a9184; font-size: 12px; margin-left: auto; }
+      footer { max-width: 1180px; margin: 18px auto 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote · brand direction</div>
+      <h1>纸、墨、一点朱红</h1>
+      <p>一个概念、实心轮廓、两色以内、去掉细节。先看 150 / 48 / 24px，再看字标。</p>
+      <div class="palette">
+        <div><div class="swatch" style="background:#0E1116"></div><span>Ink</span></div>
+        <div><div class="swatch" style="background:#F4EFE6"></div><span>Paper</span></div>
+        <div><div class="swatch" style="background:#E3D7C3"></div><span>Cream</span></div>
+        <div><div class="swatch" style="background:#FF5A3C"></div><span>Vermilion</span></div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="m-folded-n.svg" alt="M" />
+          <div class="sizes"><img class="s48" src="m-folded-n.svg" alt="" /><img class="s24" src="m-folded-n.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">M</span><h2>Folded N</h2>
+          <p>纸白色的 N，斜线是一道折痕。结构感最强，像一本折过角的书；24px 仍读作 N。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="n-page-n.svg" alt="N" />
+          <div class="sizes"><img class="s48" src="n-page-n.svg" alt="" /><img class="s24" src="n-page-n.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">N</span><h2>Page N</h2>
+          <p>纸页、负形 n、朱红折角。最直白地说「笔记」，比 Notion 更暖；小尺寸会略糊。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="o-bookmark.svg" alt="O" />
+          <div class="sizes"><img class="s48" src="o-bookmark.svg" alt="" /><img class="s24" src="o-bookmark.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">O</span><h2>Bookmark</h2>
+          <p>一枚纸书签，底部一个 V 缺口，中间一颗朱红点。最安静、最不依赖字母。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="p-n-dot.svg" alt="P" />
+          <div class="sizes"><img class="s48" src="p-n-dot.svg" alt="" /><img class="s24" src="p-n-dot.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">P</span><h2>n·</h2>
+          <p>纸底墨 n，右下角一个朱红句点。最像字标：n 是 note，句点是「到此为止」。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="wordmarks">
+      <div class="wm"><img src="m-folded-n.svg" alt="" /><div class="sans">nonote</div><div class="tag">几何无衬线</div></div>
+      <div class="wm"><img src="p-n-dot.svg" alt="" /><div class="serif">nonote</div><div class="tag">衬线字标</div></div>
+    </div>
+
+    <div class="darkbar"><img src="m-folded-n.svg" alt="" /><div class="sans">nonote</div><div class="tag">深色标题栏示意</div></div>
+
+    <footer>
+      参考的是大厂的共同点，不是某个具体 logo：Notion 的纸页 + 负形字母、Obsidian 的单一几何体、Linear/Raycast 的强轮廓、
+      Things 的克制配色、Craft 的纸感层叠。所有图形为 512×512，圆角 112；选定后出 1024、Android adaptive、单色和浅色版。
+    </footer>
+  </body>
+</html>

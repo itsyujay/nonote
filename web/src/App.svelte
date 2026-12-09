@@ -448,8 +448,13 @@
             <span class="crumb static">{c.label}</span>
           {/if}
         {/each}
-        {#if dirty}<span class="meta"> · 未保存</span>{:else if saving}<span class="meta"> · 保存中</span>{/if}
       </div>
+      {#if dirty || saving}
+        <span class="save-state" class:saving>
+          <span class="dot"></span>
+          <span class="label">{saving ? "保存中" : "有改动"}</span>
+        </span>
+      {/if}
       <button class="icon-btn" title="上传附件" on:click={() => fileInput.click()}><Icon name="upload" /></button>
       <button class="icon-btn danger" title="删除" on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />

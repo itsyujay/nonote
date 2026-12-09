@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote · brand direction 4</title>
+    <style>
+      :root {
+        --ink: #0E1116;
+        --paper: #F4EFE6;
+        --cream: #E3D7C3;
+        --red: #FF5A3C;
+        --muted: #6b7280;
+        --line: #e6e2da;
+        --bg: #f7f4ee;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; padding: 40px; background: var(--bg); color: var(--ink);
+        font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      header { max-width: 1180px; margin: 0 auto 24px; }
+      .eyebrow { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; max-width: 760px; line-height: 1.6; }
+      .palette { display: flex; gap: 10px; margin-top: 18px; }
+      .swatch { width: 64px; height: 40px; border-radius: 8px; border: 1px solid rgba(0,0,0,0.06); }
+      .palette span { font-size: 11px; color: var(--muted); display: block; margin-top: 4px; }
+      .grid { max-width: 1180px; margin: 26px auto 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
+      .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 24px;
+        display: flex; flex-direction: column; gap: 20px;
+      }
+      .art { display: flex; align-items: flex-end; gap: 22px; }
+      .big { width: 168px; height: 168px; border-radius: 37px; display: block; }
+      .sizes { display: flex; align-items: flex-end; gap: 12px; padding-bottom: 8px; }
+      .s48 { width: 48px; height: 48px; border-radius: 11px; display: block; }
+      .s24 { width: 24px; height: 24px; border-radius: 6px; display: block; }
+      .meta { border-top: 1px solid var(--line); padding-top: 16px; }
+      .letter {
+        display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+        border-radius: 6px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 650; margin-right: 8px;
+      }
+      h2 { display: inline; font-size: 17px; letter-spacing: -0.01em; }
+      .meta p { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+      .wordmarks { max-width: 1180px; margin: 22px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+      .wm {
+        background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 26px 28px;
+        display: flex; align-items: center; gap: 16px;
+      }
+      .wm img { width: 52px; height: 52px; border-radius: 12px; }
+      .wm .sans { font-size: 34px; font-weight: 650; letter-spacing: -0.05em; }
+      .wm .serif { font-family: Georgia, "Times New Roman", serif; font-size: 36px; font-weight: 500; letter-spacing: -0.03em; }
+      .wm .red { color: var(--red); }
+      .wm .tag { margin-left: auto; font-size: 11px; color: var(--muted); }
+      .darkbar {
+        max-width: 1180px; margin: 18px auto 0; background: var(--ink); border-radius: 18px;
+        padding: 26px 30px; display: flex; align-items: center; gap: 18px;
+      }
+      .darkbar img { width: 48px; height: 48px; border-radius: 11px; }
+      .darkbar .serif { color: var(--paper); font-family: Georgia, "Times New Roman", serif; font-size: 32px; letter-spacing: -0.03em; }
+      .darkbar .red { color: var(--red); }
+      .darkbar .tag { color: #9a9184; font-size: 12px; margin-left: auto; }
+      footer { max-width: 1180px; margin: 18px auto 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote · brand direction 4</div>
+      <h1>不画字母了</h1>
+      <p>大厂的共同点不是「画一个 n」，而是一个能独立成立的概念：Notion 的纸页、Obsidian 的晶体、Things 的勾、Craft 的纸层。这一轮只做非字母的实心标记，全部在 24px 下检查。</p>
+      <div class="palette">
+        <div><div class="swatch" style="background:#0E1116"></div><span>Ink</span></div>
+        <div><div class="swatch" style="background:#F4EFE6"></div><span>Paper</span></div>
+        <div><div class="swatch" style="background:#E3D7C3"></div><span>Cream</span></div>
+        <div><div class="swatch" style="background:#FF5A3C"></div><span>Vermilion</span></div>
+      </div>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="u-caret.svg" alt="U" />
+          <div class="sizes"><img class="s48" src="u-caret.svg" alt="" /><img class="s24" src="u-caret.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">U</span><h2>Caret</h2>
+          <p>光标 + 句点。它不说「笔记」，它说「你可以在这里写」；和编辑器同源，最不像模板。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="v-fold.svg" alt="V" />
+          <div class="sizes"><img class="s48" src="v-fold.svg" alt="" /><img class="s24" src="v-fold.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">V</span><h2>Fold</h2>
+          <p>一张折角纸，没有字母、没有线。最安静、最像成熟产品，缩到 24px 仍然是一张纸。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="w-margin.svg" alt="W" />
+          <div class="sizes"><img class="s48" src="w-margin.svg" alt="" /><img class="s24" src="w-margin.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">W</span><h2>Margin</h2>
+          <p>页边线 + 朱红点。最纸感、最编辑，像一本还没写字的笔记本。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="x-stack.svg" alt="X" />
+          <div class="sizes"><img class="s48" src="x-stack.svg" alt="" /><img class="s24" src="x-stack.svg" alt="" /></div>
+        </div>
+        <div class="meta"><span class="letter">X</span><h2>Stack</h2>
+          <p>两页纸叠放，角上一点朱红。最抽象，像一叠待整理的笔记；不依赖任何字母。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="wordmarks">
+      <div class="wm"><img src="u-caret.svg" alt="" /><div class="serif">nonote<span class="red">.</span></div><div class="tag">衬线字标 + 句点</div></div>
+      <div class="wm"><img src="v-fold.svg" alt="" /><div class="sans">nonote</div><div class="tag">几何无衬线</div></div>
+    </div>
+
+    <div class="darkbar"><img src="u-caret.svg" alt="" /><div class="serif">nonote<span class="red">.</span></div><div class="tag">深色标题栏示意</div></div>
+
+    <footer>
+      这一轮的判断标准：一个概念、实心轮廓、两色以内、24px 仍成立、能在货架上和 Notion / Obsidian / Things 并排而不显得像模板。
+      图形均为 512×512 SVG，圆角 112；选定后出 1024、Android adaptive、单色和浅色版。
+    </footer>
+  </body>
+</html>

@@ -4,6 +4,7 @@
   import { EditorView, keymap, drawSelection, highlightActiveLine } from "@codemirror/view";
   import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
   import { markdown } from "@codemirror/lang-markdown";
+  import { GFM } from "@lezer/markdown";
   import { syntaxTree } from "@codemirror/language";
   import { livePreview } from "./livePreview.js";
 
@@ -73,7 +74,7 @@
           highlightActiveLine(),
           EditorView.lineWrapping,
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
-          markdown(),
+          markdown({ extensions: [GFM] }),
           livePreview,
           EditorView.domEventHandlers({
             mousedown(event, v) {

@@ -18,6 +18,44 @@ class ImageWidget extends WidgetType {
   }
 }
 
+class BulletWidget extends WidgetType {
+  toDOM() {
+    const dot = document.createElement("span");
+    dot.className = "cm-bullet";
+    return dot;
+  }
+}
+
+class TaskWidget extends WidgetType {
+  constructor(checked, from, to) {
+    super();
+    this.checked = checked;
+    this.from = from;
+    this.to = to;
+  }
+  eq(other) {
+    return other.checked === this.checked && other.from === this.from && other.to === this.to;
+  }
+  toDOM(view) {
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.checked = this.checked;
+    box.className = "cm-taskbox";
+    box.addEventListener("mousedown", (e) => e.stopPropagation());
+    box.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      view.dispatch({
+        changes: { from: this.from, to: this.to, insert: this.checked ? "[ ]" : "[x]" },
+      });
+    });
+    return box;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
 function build(view) {
   const deco = [];
   const sel = view.state.selection;
@@ -44,6 +82,29 @@ function build(view) {
           return;
         }
         switch (name) {
+          case "ListItem":
+            deco.push(Decoration.line({ class: "cm-list-item" }).range(line.from));
+            break;
+          case "ListMark": {
+            if (activeLine) break;
+            const item = node.node.parent;
+            const listType = item && item.parent ? item.parent.name : "";
+            const rawLine = view.state.doc.lineAt(start).text;
+            if (/^\s*[-*+]\s+\[[ xX]\]/.test(rawLine)) {
+              deco.push(Decoration.replace({}).range(start, end));
+            } else if (listType === "BulletList") {
+              deco.push(Decoration.replace({ widget: new BulletWidget() }).range(start, end));
+            }
+            break;
+          }
+          case "TaskMarker": {
+            if (activeLine) break;
+            const checked = /x/i.test(view.state.doc.sliceString(start, end));
+            deco.push(
+              Decoration.replace({ widget: new TaskWidget(checked, start, end) }).range(start, end)
+            );
+            break;
+          }
           case "HeaderMark":
             if (!activeLine) deco.push(Decoration.replace({}).range(start, end));
             break;
