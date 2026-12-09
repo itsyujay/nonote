@@ -16,7 +16,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.
 - **Search** — full-text with highlighted hits, ↑/↓ and Enter to pick, Ctrl/Cmd+K to focus.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
-- **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; `POST /api/today` and `POST /api/capture` do the same over HTTP.
+- **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; captures made offline are queued in the browser and sent when the connection returns. `POST /api/today` and `POST /api/capture` do the same over HTTP.
 - **Attachments** — upload from the UI or API; a panel lists them with image previews, sizes, insert/copy-link/delete, dropping any file into a note uploads and links it, and clicking an image opens it full size.
 
 ![nonote](docs/desktop.png)

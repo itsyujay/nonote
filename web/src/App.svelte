@@ -423,6 +423,42 @@
     hoverTimer = setTimeout(() => prefetchNote(path), 140);
   }
 
+  const QUEUE_KEY = "nonote.queue";
+
+  function readQueue() {
+    try {
+      const list = JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeQueue(list) {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(list));
+  }
+
+  async function flushQueue() {
+    const queued = readQueue();
+    if (!queued.length || !navigator.onLine) return;
+    const rest = [];
+    let sent = 0;
+    for (const item of queued) {
+      try {
+        await api("/api/capture", { method: "POST", ...jsonBody({ text: item.text }) });
+        sent++;
+      } catch {
+        rest.push(item);
+      }
+    }
+    writeQueue(rest);
+    if (sent) {
+      noteCache.clear();
+      toastMsg(t("capture.flushed", sent));
+      if (current) syncMeta();
+    }
+  }
+
   function prefetchAround(path) {
     const at = flat.findIndex((n) => withSpace(n.path) === path);
     if (at < 0) return;
@@ -474,6 +510,7 @@
   }
 
   async function pollChanges() {
+    if (navigator.onLine && readQueue().length) flushQueue();
     if (!current || dirty || saving || needLogin || document.visibilityState === "hidden") return;
     let m;
     try {
@@ -754,7 +791,17 @@
         }
       } catch {}
     } catch (e) {
-      toastMsg(t("capture.failed", e.message));
+      const offline =
+        !navigator.onLine || /failed to fetch|network|load failed|fetch/i.test(String(e && e.message));
+      if (offline) {
+        const queued = readQueue();
+        queued.push({ text, at: Date.now() });
+        writeQueue(queued);
+        captureText = "";
+        toastMsg(t("capture.queued"));
+      } else {
+        toastMsg(t("capture.failed", e.message));
+      }
     } finally {
       capturing = false;
       tick().then(() => captureEl && captureEl.focus());
@@ -862,6 +909,9 @@
     applyLang();
     applyAccent();
     boot();
+    flushQueue();
+    const onOnline = () => flushQueue();
+    window.addEventListener("online", onOnline);
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -890,6 +940,7 @@
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("hashchange", route);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(poll);
     };
