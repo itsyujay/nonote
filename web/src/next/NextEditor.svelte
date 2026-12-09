@@ -422,6 +422,50 @@
     commit();
   }
 
+  function orderedNumber(index) {
+    const depth = blocks[index].depth || 0;
+    let n = 1;
+    for (let k = index - 1; k >= 0; k--) {
+      const b = blocks[k];
+      if (b.type !== "ordered" || (b.depth || 0) !== depth) break;
+      n++;
+    }
+    return n;
+  }
+
+  async function onCellKeydown(event, block, cell) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      const row = cell.parentElement;
+      const col = Array.from(row.children).indexOf(cell);
+      const next = row.nextElementSibling;
+      if (next && next.children[col]) next.children[col].focus();
+      else if (cell.tagName === "TH") {
+        const body = cell.closest("table").querySelector("tbody tr");
+        if (body && body.children[col]) body.children[col].focus();
+      }
+      return;
+    }
+    if (event.key !== "Tab") return;
+    event.preventDefault();
+    const table = cell.closest("table");
+    const cells = Array.from(table.querySelectorAll("th, td"));
+    const index = cells.indexOf(cell);
+    if (event.shiftKey) {
+      if (index > 0) cells[index - 1].focus();
+      return;
+    }
+    if (index < cells.length - 1) {
+      cells[index + 1].focus();
+      return;
+    }
+    addRow(block);
+    await tick();
+    const rows = table.querySelectorAll("tbody tr");
+    const lastRow = rows[rows.length - 1];
+    if (lastRow && lastRow.children[0]) lastRow.children[0].focus();
+  }
+
   function onRootKeydown(event) {
     if (source) return;
     const active = document.activeElement;
@@ -571,6 +615,24 @@
       return;
     }
 
+    if (event.key === "Enter" && event.shiftKey && block.type !== "code") {
+      event.preventDefault();
+      const [before, after] = splitAtCaret(el);
+      block.text = before;
+      const next = {
+        id: `n${nid++}`,
+        type: block.type === "bullet" || block.type === "ordered" || block.type === "task" ? block.type : "paragraph",
+        text: after,
+        depth: block.depth || 0,
+        checked: false,
+      };
+      blocks.splice(index + 1, 0, next);
+      blocks = [...blocks];
+      commit();
+      focusBlock(next.id, "start");
+      return;
+    }
+
     if (event.key === "Backspace" && caretAtStart(el) && index > 0) {
       const prev = blocks[index - 1];
       if (prev.type === "code" || prev.type === "hr") return;
@@ -637,7 +699,7 @@
                         role="textbox" tabindex="-1"
                         on:focus={() => (activeCell = { blockId: block.id, kind: "h", r: 0, c })}
                         on:input={(e) => updateCell(block, "h", 0, c, e)}
-                        on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                        on:keydown={(e) => onCellKeydown(e, block, e.currentTarget)}
                       >{@html inlineToHtml(cell)}</th>
                     {/each}
                   </tr>
@@ -651,7 +713,7 @@
                           role="textbox" tabindex="-1"
                           on:focus={() => (activeCell = { blockId: block.id, kind: "r", r, c })}
                           on:input={(e) => updateCell(block, "r", r, c, e)}
-                          on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                          on:keydown={(e) => onCellKeydown(e, block, e.currentTarget)}
                         >{@html inlineToHtml(cell)}</td>
                       {/each}
                     </tr>
@@ -673,7 +735,7 @@
             {#if block.type === "bullet"}
               <span class="next-marker bullet"></span>
             {:else if block.type === "ordered"}
-              <span class="next-marker">1.</span>
+              <span class="next-marker">{orderedNumber(i)}.</span>
             {:else if block.type === "task"}
               <button
                 class="next-task"
@@ -698,6 +760,7 @@
             {:else}
               <div
                 class="editable"
+                class:task-done={block.type === "task" && block.checked}
                 contenteditable="true"
                 role="textbox" tabindex="-1"
                 aria-multiline="true"
@@ -752,6 +815,7 @@
     border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg);
   }
   .next-block[data-type="quote"] .editable { color: var(--muted); border-left: 2px solid var(--border); padding-left: 14px; }
+  .editable.task-done { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--border); }
   .next-code {
     margin: 6px 0; padding: 14px 16px; background: var(--code-bg);
     border: 1px solid var(--border); border-radius: 9px;

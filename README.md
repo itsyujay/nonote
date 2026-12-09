@@ -7,7 +7,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **File-first** — no database for content. Point it at any folder of Markdown.
 - **Fast** — server-rendered shell, ~25 KB gzip initial JS, in-memory search, one binary.
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
-- **Self-built editor** — our own block parser + contenteditable; 6.4 KB gzip, no editor framework.
+- **Self-built editor** — our own block parser + contenteditable; 6.7 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
 - **Real folder tree** — create, nest, move and delete folders and notes.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `search_notes`, `move_path`, `create_folder`, `list_attachments`.
@@ -158,7 +158,7 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 
 ### Editor
 
-The editor is self-built: `web/src/next/` contains the block parser, inline renderer, serializer and a contenteditable view. Its lazy chunk is **6.4 KB gzip**; there is no CodeMirror, ProseMirror or Lexical dependency. It handles headings, paragraphs, bullet/ordered lists, tasks, quotes, fenced code, horizontal rules, tables and images, with Enter split, Backspace merge, task toggling, document-level undo/redo, Tab/Shift-Tab list indent, table add/delete row and column, cross-block arrow navigation, image paste/drop upload, debounced save and IME composition guard.
+The editor is self-built: `web/src/next/` contains the block parser, inline renderer, serializer and a contenteditable view. Its lazy chunk is **6.7 KB gzip**; there is no CodeMirror, ProseMirror or Lexical dependency. It handles headings, paragraphs, bullet/ordered lists (auto-numbered), tasks, quotes, fenced code, horizontal rules, tables and images, with Enter/Shift+Enter split, Backspace merge, task toggling, document-level undo/redo, Tab/Shift-Tab list indent, table add/delete row and column, Tab and Enter movement between table cells, cross-block arrow navigation, image paste/drop upload, debounced save and IME composition guard.
 
 Selection across blocks is handled by the editor itself (browsers misbehave when a selection spans several contenteditable roots): Ctrl+A selects the current block, a second Ctrl+A selects the whole document, and copy/cut/paste/tab-type work on the selection as Markdown. The source-mode toggle remains for edge cases.
 
@@ -205,8 +205,8 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 28 KB gzip |
-| Self-built editor chunk (lazy) | 6.4 KB gzip |
+| Initial JS | 28.3 KB gzip |
+| Self-built editor chunk (lazy) | 6.7 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
 
@@ -217,7 +217,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 | Item | Budget | Current |
 |---|---|---|
 | Initial JS (gzip) | 32 KB | 28.3 KB |
-| Self-built editor (gzip) | 12 KB | 6.4 KB |
+| Self-built editor (gzip) | 12 KB | 6.7 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |
 
