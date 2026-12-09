@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>nonote logo options</title>
+    <style>
+      :root {
+        --ink: #14171f;
+        --muted: #6b7280;
+        --line: #e6e8ee;
+        --bg: #f6f7f9;
+        --accent: #7aa2f7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 40px;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: Inter, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      }
+      header { max-width: 1180px; margin: 0 auto 26px; }
+      .eyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+      h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: -0.03em; }
+      header p { margin: 0; color: var(--muted); font-size: 14px; }
+      .grid {
+        max-width: 1180px; margin: 0 auto;
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px;
+      }
+      .card {
+        background: #fff; border: 1px solid var(--line); border-radius: 18px;
+        padding: 22px; display: flex; flex-direction: column; gap: 18px;
+        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+      }
+      .art { display: flex; align-items: center; gap: 20px; }
+      .big { width: 150px; height: 150px; border-radius: 33px; display: block; }
+      .smallcol { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+      .small { width: 44px; height: 44px; border-radius: 10px; display: block; }
+      .wordmark { font-size: 26px; font-weight: 650; letter-spacing: -0.045em; }
+      .wordmark span { color: var(--accent); }
+      .meta { border-top: 1px solid var(--line); padding-top: 14px; }
+      .letter {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 22px; height: 22px; border-radius: 6px; background: var(--ink); color: #fff;
+        font-size: 12px; font-weight: 650; margin-right: 8px;
+      }
+      h2 { display: inline; font-size: 16px; letter-spacing: -0.01em; }
+      .meta p { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+      .darkbar {
+        max-width: 1180px; margin: 20px auto 0; background: #0f1115; border-radius: 18px;
+        padding: 24px 28px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+      }
+      .darkbar img { width: 46px; height: 46px; border-radius: 10px; }
+      .darkbar .wordmark { color: #f4f4f5; font-size: 28px; }
+      .darkbar .hint { color: #8b93a5; font-size: 13px; margin-left: auto; }
+      footer { max-width: 1180px; margin: 18px auto 0; color: var(--muted); font-size: 12px; }
+      @media (max-width: 900px) {
+        .grid { grid-template-columns: repeat(2, 1fr); }
+        .big { width: 120px; height: 120px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="eyebrow">nonote · brand exploration</div>
+      <h1>六个方向</h1>
+      <p>深色方图标是应用图标；右侧是小尺寸和字标。先选图形，再定字标和配色。</p>
+    </header>
+
+    <main class="grid">
+      <article class="card">
+        <div class="art">
+          <img class="big" src="a-notch-n.svg" alt="A" />
+          <div class="smallcol">
+            <img class="small" src="a-notch-n.svg" alt="A small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">A</span><h2>Notch N</h2>
+          <p>小写 n 的右竖笔断开，缺口用强调蓝。最像「no-note」：一个被中断的 n，克制、好缩小。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="b-blank-page.svg" alt="B" />
+          <div class="smallcol">
+            <img class="small" src="b-blank-page.svg" alt="B small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">B</span><h2>Blank Page</h2>
+          <p>空白纸页 + 光标。最直白地表达「打开就能写」，但纸页类图形在笔记产品里比较常见。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="c-continuous-n.svg" alt="C" />
+          <div class="smallcol">
+            <img class="small" src="c-continuous-n.svg" alt="C small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">C</span><h2>Continuous N</h2>
+          <p>一笔画出的 n，两端各一个白点。偏工程/电路感，动势强，但小尺寸下两端点会变重。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="d-brackets.svg" alt="D" />
+          <div class="smallcol">
+            <img class="small" src="d-brackets.svg" alt="D small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">D</span><h2>Empty Brackets</h2>
+          <p>一对括号，中间是空的，只有一颗蓝点。最抽象、最像开发者工具，48px 仍然清楚。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="e-folded-n.svg" alt="E" />
+          <div class="smallcol">
+            <img class="small" src="e-folded-n.svg" alt="E small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">E</span><h2>Folded N</h2>
+          <p>两根白柱 + 一条蓝斜线组成 N，像折起来的纸。最稳、最像正式产品，辨识度中上。</p>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="art">
+          <img class="big" src="f-terminal-n.svg" alt="F" />
+          <div class="smallcol">
+            <img class="small" src="f-terminal-n.svg" alt="F small" />
+            <div class="wordmark">nonote</div>
+          </div>
+        </div>
+        <div class="meta"><span class="letter">F</span><h2>Terminal N</h2>
+          <p>n + 光标下划线，像在终端里写笔记。开发者气质最强，但图形元素比其它几个多。</p>
+        </div>
+      </article>
+    </main>
+
+    <div class="darkbar">
+      <img src="a-notch-n.svg" alt="" />
+      <div class="wordmark">nonote</div>
+      <div class="hint">应用内深色标题栏 / 手机主屏字标示意</div>
+    </div>
+
+    <footer>所有图形为 512×512 SVG，圆角 112，主色 #0f1115 / #f4f4f5 / #7aa2f7。选定后可出浅色版、单色版和 1024 应用图标。</footer>
+  </body>
+</html>
