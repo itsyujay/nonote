@@ -5,7 +5,6 @@ import zlib from "node:zlib";
 const dist = "web/dist/assets";
 const budgets = {
   initial: 32 * 1024,
-  editor: 200 * 1024,
   nextEditor: 12 * 1024,
   css: 8 * 1024,
   binary: 6 * 1024 * 1024,
@@ -17,18 +16,16 @@ function gz(file) {
 
 const files = fs.readdirSync(dist);
 const initial = files.find((f) => /^index-.*\.js$/.test(f));
-const editor = files.find((f) => /^Editor-.*\.js$/.test(f));
 const nextEditor = files.find((f) => /^NextEditor-.*\.js$/.test(f));
 const css = files.find((f) => /^index-.*\.css$/.test(f));
 
-if (!initial || !editor || !nextEditor || !css) {
+if (!initial || !nextEditor || !css) {
   console.error("perf-budget: built assets not found; run `npm run build` in web/ first");
   process.exit(1);
 }
 
 const rows = [
   ["initial js", gz(initial), budgets.initial],
-  ["editor js", gz(editor), budgets.editor],
   ["next editor", gz(nextEditor), budgets.nextEditor],
   ["css", gz(css), budgets.css],
 ];

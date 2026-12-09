@@ -5,6 +5,7 @@
   export let value = "";
   export let onChange = () => {};
   export let source = false;
+  export let space = "";
 
   let root;
   let blocks = parse(value);
@@ -87,8 +88,44 @@
     sel.addRange(range);
   }
 
+
+  function imageSrc(src) {
+    if (!src || /^(https?:|data:|\/)/.test(src)) return src;
+    return `/files/${space}/${src}`;
+  }
+
+  function updateCell(block, kind, r, c, event) {
+    const value = htmlToInline(event.currentTarget.innerHTML);
+    if (kind === "h") block.header[c] = value;
+    else block.rows[r][c] = value;
+    emit();
+  }
+
   function onKeydown(event, block, index) {
     const el = event.currentTarget;
+
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && /^[bi]$/i.test(event.key) && block.type !== "code") {
+      event.preventDefault();
+      document.execCommand(event.key.toLowerCase() === "b" ? "bold" : "italic");
+      block.text = htmlToInline(el.innerHTML);
+      emit();
+      return;
+    }
+
+    if (event.key === " " && !event.shiftKey && block.type !== "code") {
+      const current = htmlToInline(el.innerHTML);
+      const taskMatch = /^[-*+]\s*\[([ xX])\]$/.exec(current);
+      if (taskMatch) {
+        event.preventDefault();
+        block.type = "task";
+        block.checked = taskMatch[1].toLowerCase() === "x";
+        block.text = "";
+        blocks = [...blocks];
+        commit();
+        focusBlock(block.id, "start");
+        return;
+      }
+    }
 
     if (event.key === " " && !event.shiftKey && block.type !== "code") {
       const text = htmlToInline(el.innerHTML);
@@ -179,6 +216,46 @@
         >
           {#if block.type === "hr"}
             <hr class="next-hr" />
+          {:else if block.type === "table"}
+            <div class="next-table-wrap">
+              <table class="next-table">
+                <thead>
+                  <tr>
+                    {#each block.header as cell, c}
+                      <th
+                        contenteditable="true"
+                        role="textbox"
+                        on:input={(e) => updateCell(block, "h", 0, c, e)}
+                        on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                      >{@html inlineToHtml(cell)}</th>
+                    {/each}
+                  </tr>
+                </thead>
+                <tbody>
+                  {#each block.rows as row, r}
+                    <tr>
+                      {#each row as cell, c}
+                        <td
+                          contenteditable="true"
+                          role="textbox"
+                          on:input={(e) => updateCell(block, "r", r, c, e)}
+                          on:keydown={(e) => { if (e.key === "Enter") e.preventDefault(); }}
+                        >{@html inlineToHtml(cell)}</td>
+                      {/each}
+                    </tr>
+                  {/each}
+                </tbody>
+              </table>
+            </div>
+          {:else if block.type === "image"}
+            <figure class="next-image">
+              <img src={imageSrc(block.src)} alt={block.alt || ""} loading="lazy" />
+              <figcaption
+                contenteditable="true"
+                role="textbox"
+                on:input={(e) => { block.alt = htmlToInline(e.currentTarget.innerHTML); emit(); }}
+              >{block.alt || ""}</figcaption>
+            </figure>
           {:else}
             {#if block.type === "bullet"}
               <span class="next-marker bullet"></span>
@@ -267,6 +344,19 @@
     border: 1px solid var(--border); border-radius: 9px;
     font-family: var(--mono); font-size: 13.5px; line-height: 1.65;
     white-space: pre; overflow: auto;
+  }
+  .next-table-wrap { flex: 1; overflow: auto; }
+  .next-table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.5; }
+  .next-table th, .next-table td {
+    border: 1px solid var(--border); padding: 8px 12px; min-width: 80px;
+    text-align: left; vertical-align: top;
+  }
+  .next-table th { background: var(--panel-2); font-weight: 600; }
+  .next-table [contenteditable] { outline: none; }
+  .next-image { flex: 1; margin: 8px 0; }
+  .next-image img { max-width: 100%; max-height: 520px; width: auto; height: auto; border-radius: 8px; display: block; }
+  .next-image figcaption {
+    margin-top: 6px; color: var(--muted); font-size: 13px; outline: none;
   }
   .next-hr { flex: 1; border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
   .next-source {

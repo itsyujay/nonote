@@ -59,6 +59,34 @@ export function parse(markdown) {
       push({ type: "code", lang, text: body.join("\n") });
       continue;
     }
+    const image = /^!\[([^\]]*)\]\(([^)]+)\)\s*$/.exec(line);
+    if (image) {
+      push({ type: "image", alt: image[1], src: image[2] });
+      i++;
+      continue;
+    }
+    if (line.trim().startsWith("|")) {
+      const rawRows = [];
+      while (i < lines.length && lines[i].trim().startsWith("|")) rawRows.push(lines[i++]);
+      if (rawRows.length >= 2) {
+        const splitCells = (row) =>
+          row
+            .trim()
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .replace(/\\\|/g, "\u0000")
+            .split("|")
+            .map((c) => c.trim().replace(/\u0000/g, "|"));
+        push({
+          type: "table",
+          header: splitCells(rawRows[0]),
+          align: splitCells(rawRows[1]),
+          rows: rawRows.slice(2).map(splitCells),
+        });
+        continue;
+      }
+      i -= rawRows.length;
+    }
     const heading = /^(#{1,6})\s+(.*)$/.exec(line);
     if (heading) {
       push({ type: "heading", level: heading[1].length, text: heading[2] });
@@ -135,6 +163,15 @@ export function serialize(blocks) {
       case "hr":
         line = "---";
         break;
+      case "image":
+        line = `![${b.alt || ""}](${b.src || ""})`;
+        break;
+      case "table": {
+        const row = (cells) => `| ${cells.join(" | ")} |`;
+        const align = (b.align && b.align.length ? b.align : b.header.map(() => "---"));
+        line = [row(b.header), row(align), ...b.rows.map(row)].join("\n");
+        break;
+      }
       default:
         line = b.text;
     }

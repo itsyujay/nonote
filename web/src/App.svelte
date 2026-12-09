@@ -31,7 +31,6 @@
   let saveTimer;
   let theme = "system";
   let sourceMode = false;
-  let editorEngine = "cm6";
   let lang = "system";
   let accent = "auto";
   let settingsOpen = false;
@@ -94,20 +93,11 @@
 
   function ensureEditor() {
     if (!editorPromise) {
-      const load = editorEngine === "next" ? import("./next/NextEditor.svelte") : import("./Editor.svelte");
-      editorPromise = load.then((m) => {
+      editorPromise = import("./next/NextEditor.svelte").then((m) => {
         editorComp = m.default;
         return m.default;
       });
     }
-  }
-  function setEditorEngine(engine) {
-    if (engine === editorEngine) return;
-    editorEngine = engine;
-    localStorage.setItem("nonote.editor", engine);
-    editorComp = null;
-    editorPromise = null;
-    if (current) ensureEditor();
   }
   $: if (current) ensureEditor();
 
@@ -409,7 +399,6 @@
     lang = localStorage.getItem("nonote.lang") || "system";
     accent = localStorage.getItem("nonote.accent") || "auto";
     sourceMode = localStorage.getItem("nonote.source") === "1";
-    editorEngine = localStorage.getItem("nonote.editor") || "cm6";
     applyTheme();
     applyLang();
     applyAccent();
@@ -552,6 +541,7 @@
           bind:this={editorRef}
           value={content}
           source={sourceMode}
+          space={activeSpace}
           onChange={(v) => {
             content = v;
             onInput();
@@ -663,18 +653,6 @@
               on:input={(e) => { accent = e.currentTarget.value; applyAccent(); }}
             />
           </label>
-        </div>
-      </section>
-
-      <section>
-        <h3>{t("settings.editor")}</h3>
-        <div class="segment">
-          <button class:active={editorEngine === "cm6"} on:click={() => setEditorEngine("cm6")}>
-            CodeMirror · {t("settings.stable")}
-          </button>
-          <button class:active={editorEngine === "next"} on:click={() => setEditorEngine("next")}>
-            NoNote · {t("settings.experimental")}
-          </button>
         </div>
       </section>
 
