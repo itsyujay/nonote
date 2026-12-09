@@ -206,7 +206,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 28.3 KB gzip |
+| Initial JS | 28.7 KB gzip |
 | Self-built editor chunk (lazy) | 6.7 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -217,7 +217,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 32 KB | 28.3 KB |
+| Initial JS (gzip) | 32 KB | 28.7 KB |
 | Self-built editor (gzip) | 12 KB | 6.7 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |
