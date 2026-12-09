@@ -49,6 +49,10 @@ export const messages = {
     "toast.deleted": "已删除",
     "toast.uploaded": "已上传",
     "toast.wikiMissing": "找不到笔记「{0}」",
+    "app.rename": "重命名",
+    "rename.title": "重命名笔记",
+    "rename.hint": "扩展名会自动保留；输入 文件夹/名字 可一并移动。",
+    "rename.save": "保存",
     "confirm.delete": "删除 {0}？",
   },
   en: {
@@ -101,6 +105,10 @@ export const messages = {
     "toast.deleted": "Deleted",
     "toast.uploaded": "Uploaded",
     "toast.wikiMissing": "Note not found: {0}",
+    "app.rename": "Rename",
+    "rename.title": "Rename note",
+    "rename.hint": "The .md extension is kept; type folder/name to move it too.",
+    "rename.save": "Save",
     "confirm.delete": "Delete {0}?",
   },
 };

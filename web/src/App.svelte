@@ -25,6 +25,9 @@
   let newKind = "note";
   let newName = "";
   let newError = "";
+  let renaming = false;
+  let renameName = "";
+  let renameError = "";
   let toast = "";
   let toastTimer;
   let searchTimer;
@@ -213,11 +216,13 @@
     return `${activeSpace}/${path}`;
   }
 
+  let skipRoute = false;
+
   async function loadTree() {
     tree = await api("/api/tree");
     rebuild();
     needLogin = false;
-    route();
+    if (!skipRoute) route();
   }
 
   function toggle(path) {
@@ -237,6 +242,15 @@
     }
   }
 
+  function syncSpace(path) {
+    const space = path.split("/")[0];
+    if (space !== activeSpace && spaces.some((s) => s.name === space)) {
+      activeSpace = space;
+      localStorage.setItem("nonote.space", activeSpace);
+      rebuild();
+    }
+  }
+
   async function openNote(path, updateHash = true) {
     path = withSpace(path);
     if (dirty) await save();
@@ -246,6 +260,7 @@
       content = cached.text;
       savedContent = cached.text;
       dirty = false;
+      syncSpace(path);
       if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(path));
       sidebarOpen = false;
       prefetchAround(path);
@@ -261,6 +276,7 @@
       content = r.content;
       savedContent = r.content;
       dirty = false;
+      syncSpace(r.path);
       rememberNote(r.path, r.content);
       if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(r.path));
       sidebarOpen = false;
@@ -319,6 +335,12 @@
     } catch {}
   }
 
+  let hoverTimer;
+  function hoverPrefetch(path) {
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => prefetchNote(path), 140);
+  }
+
   function prefetchAround(path) {
     const at = flat.findIndex((n) => withSpace(n.path) === path);
     if (at < 0) return;
@@ -370,10 +392,52 @@
         await api("/api/mkdir", { method: "POST", ...jsonBody({ path }) });
       }
       showNew = false;
-      await loadTree();
+      skipRoute = true;
+      try {
+        await loadTree();
+      } finally {
+        skipRoute = false;
+      }
       if (newKind === "note") await openNote(path);
     } catch (e) {
       newError = e.message;
+    }
+  }
+
+  function openRename() {
+    if (!current) return;
+    const file = current.split("/").pop();
+    renameName = current.endsWith(".md") ? file.replace(/\.md$/i, "") : file;
+    renameError = "";
+    renaming = true;
+  }
+
+  async function submitRename() {
+    const name = renameName.trim();
+    if (!name || !current) return;
+    if (dirty) await save();
+    const dir = current.includes("/") ? current.slice(0, current.lastIndexOf("/") + 1) : "";
+    let target = name.includes("/") ? name : dir + name;
+    if (current.endsWith(".md") && !/\.md$/i.test(target)) target += ".md";
+    target = withSpace(target);
+    if (target === current) {
+      renaming = false;
+      return;
+    }
+    try {
+      await api("/api/move", { method: "POST", ...jsonBody({ from: current, to: target }) });
+      noteCache.delete(current);
+      noteCache.delete(withSpace(target));
+      renaming = false;
+      skipRoute = true;
+      try {
+        await loadTree();
+      } finally {
+        skipRoute = false;
+      }
+      await openNote(target, true);
+    } catch (e) {
+      renameError = e.message;
     }
   }
 
@@ -572,7 +636,7 @@
       {#if hits.length}
         <div class="hits">
           {#each hits as h (h.path)}
-            <button class="hit" on:click={() => pickHit(h)} on:mouseenter={() => prefetchNote(h.path)}>
+            <button class="hit" on:click={() => pickHit(h)} on:mouseenter={() => hoverPrefetch(h.path)}>
               <div class="h-path">{h.path}</div>
               <div class="h-title">{h.title}</div>
               <div class="h-snip">{h.snippet}</div>
@@ -589,8 +653,8 @@
           class:active={node.path === current}
           style={`padding-left:${8 + node.depth * 14}px`}
           on:click={() => (node.kind === "dir" ? toggle(node.path) : openNote(node.path))}
-          on:mouseenter={() => node.kind === "note" && prefetchNote(node.path)}
-          on:focus={() => node.kind === "note" && prefetchNote(node.path)}
+          on:mouseenter={() => node.kind === "note" && hoverPrefetch(node.path)}
+          on:focus={() => node.kind === "note" && hoverPrefetch(node.path)}
         >
           {#if node.kind === "dir"}
             <span class="caret" class:open={!collapsed.has(node.path)}><Icon name="chevron" size={13} /></span>
@@ -640,6 +704,7 @@
         <Icon name="settings" />
       </button>
       <button class="icon-btn" title={t("app.upload")} on:click={() => fileInput.click()}><Icon name="upload" /></button>
+      <button class="icon-btn" title={t("app.rename")} on:click={openRename}><Icon name="pencil" /></button>
       <button class="icon-btn danger" title={t("app.delete")} on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
     </header>
@@ -709,6 +774,31 @@
       <div style="display:flex;gap:8px;justify-content:flex-end">
         <button class="btn" type="button" on:click={() => (showNew = false)}>{t("new.cancel")}</button>
         <button class="btn primary" type="submit">{t("new.create")}</button>
+      </div>
+    </form>
+  </div>
+{/if}
+
+{#if renaming}
+  <div
+    class="overlay"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    on:click|self={() => (renaming = false)}
+    on:keydown={(e) => {
+      if (e.key === "Escape") renaming = false;
+    }}
+  >
+    <form class="card" on:submit|preventDefault={submitRename}>
+      <h2>{t("rename.title")}</h2>
+      <p>{t("rename.hint")}</p>
+      <label for="renamename">{t("new.name")}</label>
+      <input id="renamename" type="text" bind:value={renameName} />
+      <div class="err">{renameError}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn" type="button" on:click={() => (renaming = false)}>{t("new.cancel")}</button>
+        <button class="btn primary" type="submit">{t("rename.save")}</button>
       </div>
     </form>
   </div>

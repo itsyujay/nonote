@@ -340,8 +340,8 @@ impl Vault {
     }
 
     pub fn move_path(&self, from: &str, to: &str) -> Result<(), AppError> {
-        let (fi, _) = self.split(from)?;
-        let (ti, _) = self.split(to)?;
+        let (fi, from_inner) = self.split(from)?;
+        let (ti, to_inner) = self.split(to)?;
         if fi != ti {
             return Err(AppError::BadRequest("cannot move across spaces".into()));
         }
@@ -356,7 +356,65 @@ impl Vault {
         if dst.exists() {
             return Err(AppError::Conflict("destination already exists".into()));
         }
-        std::fs::rename(src, dst)?;
+        if !self.spaces[fi].encrypted {
+            std::fs::rename(src, dst)?;
+            return Ok(());
+        }
+        // Ciphertext is bound to its path, so re-encrypt under the new one.
+        let space = self.spaces[fi].name.clone();
+        if src.is_dir() {
+            self.copy_encrypted_tree(&space, &from_inner, &to_inner, &src, &src)?;
+            std::fs::remove_dir_all(&src)?;
+        } else {
+            let old_rel = if from_inner.is_empty() {
+                space.clone()
+            } else {
+                format!("{space}/{from_inner}")
+            };
+            let new_rel = if to_inner.is_empty() {
+                space.clone()
+            } else {
+                format!("{space}/{to_inner}")
+            };
+            let data = self.read_bytes(&old_rel)?;
+            self.write_bytes(&new_rel, &data)?;
+            std::fs::remove_file(&src)?;
+        }
+        Ok(())
+    }
+
+    fn copy_encrypted_tree(
+        &self,
+        space: &str,
+        from_inner: &str,
+        to_inner: &str,
+        dir: &std::path::Path,
+        base: &std::path::Path,
+    ) -> Result<(), AppError> {
+        for ent in std::fs::read_dir(dir)?.filter_map(|e| e.ok()) {
+            let path = ent.path();
+            let rel = path
+                .strip_prefix(base)
+                .map_err(|_| AppError::BadRequest("path escapes the space".into()))?
+                .to_string_lossy()
+                .replace('\\', "/");
+            let old_inner = if from_inner.is_empty() {
+                rel.clone()
+            } else {
+                format!("{from_inner}/{rel}")
+            };
+            let new_inner = if to_inner.is_empty() {
+                rel.clone()
+            } else {
+                format!("{to_inner}/{rel}")
+            };
+            if path.is_dir() {
+                self.copy_encrypted_tree(space, from_inner, to_inner, &path, base)?;
+            } else {
+                let data = self.read_bytes(&format!("{space}/{old_inner}"))?;
+                self.write_bytes(&format!("{space}/{new_inner}"), &data)?;
+            }
+        }
         Ok(())
     }
 
@@ -682,6 +740,24 @@ mod tests {
         let raw = std::fs::read(v.abs("notes/a/b.md").unwrap()).unwrap();
         assert!(!raw.windows(6).any(|w| w == b"secret"));
         assert_eq!(v.read_note("notes/a/b.md").unwrap(), "secret");
+    }
+
+    #[test]
+    fn move_reencrypts_under_new_path() {
+        let dir = TempDir::new().unwrap();
+        let cfg = cfg_one(dir.path(), true);
+        let v = Vault::new(&cfg, dir.path()).unwrap();
+        v.unlock("test-pass-123", &cfg).unwrap();
+        v.write_note("notes/a.md", "secret").unwrap();
+        v.write_note("notes/dir/b.md", "nested").unwrap();
+
+        v.move_path("notes/a.md", "notes/c.md").unwrap();
+        assert_eq!(v.read_note("notes/c.md").unwrap(), "secret");
+        assert!(v.read_note("notes/a.md").is_err());
+
+        v.move_path("notes/dir", "notes/moved").unwrap();
+        assert_eq!(v.read_note("notes/moved/b.md").unwrap(), "nested");
+        assert!(!v.abs("notes/dir").unwrap().exists());
     }
 
     #[test]
