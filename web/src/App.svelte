@@ -368,7 +368,7 @@
 
   <aside class="sidebar" class:open={sidebarOpen}>
     <div class="brand">
-      <img class="brand-mark" src="/icon.svg" alt="" />
+      <img class="brand-mark" src="/icon.svg?v=2" alt="" />
       <span>nonote</span>
       <span class="grow"></span>
       <button class="icon-btn" title="新建笔记" on:click={() => openNew("note")}><Icon name="plus" /></button>

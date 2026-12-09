@@ -334,21 +334,34 @@ async fn capture(
 
 async fn static_handler(uri: Uri) -> Response {
     let raw = uri.path().trim_start_matches('/');
+    let first = raw.split('/').next().unwrap_or("");
+    if first == "notes" || first == "memory" {
+        return Redirect::permanent("/").into_response();
+    }
     let path = if raw.is_empty() { "index.html" } else { raw };
     if let Some(f) = Assets::get(path) {
-        let mime = mime_guess::from_path(path).first_or_octet_stream();
-        return (
-            [(header::CONTENT_TYPE, mime.as_ref().to_string())],
-            f.data.into_owned(),
-        )
-            .into_response();
+        return asset_response(path, f.data.into_owned());
     }
     match Assets::get("index.html") {
-        Some(f) => (
-            [(header::CONTENT_TYPE, "text/html; charset=utf-8".to_string())],
-            f.data.into_owned(),
-        )
-            .into_response(),
+        Some(f) => asset_response("index.html", f.data.into_owned()),
         None => (StatusCode::NOT_FOUND, "UI not built").into_response(),
     }
+}
+
+fn asset_response(path: &str, data: Vec<u8>) -> Response {
+    let mime = mime_guess::from_path(path).first_or_octet_stream();
+    let cache = if path.starts_with("assets/") {
+        "public, max-age=31536000, immutable"
+    } else if path == "index.html" {
+        "no-cache"
+    } else {
+        "public, max-age=3600"
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(mime.as_ref()).unwrap_or(HeaderValue::from_static("application/octet-stream")),
+    );
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    (headers, data).into_response()
 }
