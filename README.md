@@ -6,6 +6,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 
 - **File-first** — no database for content. Point it at any folder of Markdown.
 - **Fast** — server-rendered shell, ~25 KB gzip initial JS, in-memory search, one binary.
+- **Instant switching** — note bodies are cached in memory and prefetched on hover and around the open note, so switching is usually a repaint, not a request.
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
 - **Self-built editor** — our own block parser + contenteditable; 6.7 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.

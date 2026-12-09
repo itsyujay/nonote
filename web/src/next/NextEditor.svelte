@@ -676,8 +676,9 @@
           class="next-block"
           data-type={block.type}
           data-id={block.id}
+          data-depth={block.depth || 0}
           data-level={block.level || ""}
-          style={`margin-left:${(block.depth || 0) * 18}px`}
+          style={`margin-left:${(block.depth || 0) * 22}px`}
         >
           {#if block.type === "hr"}
             <hr class="next-hr" />
@@ -801,12 +802,14 @@
   .next-block[data-type="heading"][data-level="5"] .editable,
   .next-block[data-type="heading"][data-level="6"] .editable { font-size: 1.05em; }
   .next-marker {
-    flex: 0 0 auto; width: 18px; color: var(--muted); font-size: 15px; line-height: 1.9;
-    text-align: right; user-select: none;
+    flex: 0 0 auto; min-width: 22px; color: var(--muted); font-size: 15px; line-height: 1.9;
+    text-align: right; user-select: none; font-variant-numeric: tabular-nums;
   }
-  .next-marker.bullet { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); margin: 11px 12px 0 3px; }
+  .next-marker.bullet { width: 6px; min-width: 6px; height: 6px; border-radius: 50%; background: var(--muted); margin: 11px 12px 0 4px; }
+  .next-block[data-depth="1"] > .next-marker.bullet { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
+  .next-block[data-depth="2"] > .next-marker.bullet { border-radius: 1px; }
   .next-task {
-    flex: 0 0 auto; width: 15px; height: 15px; margin: 8px 3px 0 0; padding: 0;
+    flex: 0 0 auto; width: 16px; height: 16px; margin: 8px 6px 0 0; padding: 0;
     border: 1.5px solid var(--muted); border-radius: 4px; background: transparent; position: relative;
   }
   .next-task.checked { background: var(--accent); border-color: var(--accent); }

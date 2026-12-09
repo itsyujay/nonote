@@ -240,14 +240,31 @@
   async function openNote(path, updateHash = true) {
     path = withSpace(path);
     if (dirty) await save();
+    const cached = noteCache.get(path);
+    if (cached) {
+      current = path;
+      content = cached.text;
+      savedContent = cached.text;
+      dirty = false;
+      if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(path));
+      sidebarOpen = false;
+      prefetchAround(path);
+      refreshNote(path, cached.at);
+      tick().then(() => {
+        if (editorRef) editorRef.focus();
+      });
+      return;
+    }
     try {
       const r = await api("/api/note?path=" + encodeURIComponent(path));
       current = r.path;
       content = r.content;
       savedContent = r.content;
       dirty = false;
+      rememberNote(r.path, r.content);
       if (updateHash) history.replaceState(null, "", "#/note/" + encodeURIComponent(r.path));
       sidebarOpen = false;
+      prefetchAround(r.path);
       await tick();
       if (editorRef) editorRef.focus();
     } catch (e) {
@@ -269,6 +286,7 @@
       });
       savedContent = snapshot;
       dirty = content !== savedContent;
+      rememberNote(current, snapshot);
     } catch (e) {
       toastMsg(e.message);
     } finally {
@@ -279,6 +297,51 @@
   function scheduleSave() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 700);
+  }
+
+  const noteCache = new Map();
+  const NOTE_CACHE_MAX = 40;
+
+  function rememberNote(path, text) {
+    const key = withSpace(path);
+    noteCache.delete(key);
+    noteCache.set(key, { text, at: Date.now() });
+    while (noteCache.size > NOTE_CACHE_MAX) noteCache.delete(noteCache.keys().next().value);
+  }
+
+  async function prefetchNote(path) {
+    if (!path || !path.endsWith(".md")) return;
+    const key = withSpace(path);
+    if (noteCache.has(key)) return;
+    try {
+      const r = await api("/api/note?path=" + encodeURIComponent(key));
+      rememberNote(r.path, r.content);
+    } catch {}
+  }
+
+  function prefetchAround(path) {
+    const at = flat.findIndex((n) => withSpace(n.path) === path);
+    if (at < 0) return;
+    for (let k = at + 1; k <= at + 3 && k < flat.length; k++) {
+      if (flat[k].kind === "note") prefetchNote(flat[k].path);
+    }
+    for (let k = at - 1; k >= at - 2 && k >= 0; k--) {
+      if (flat[k].kind === "note") prefetchNote(flat[k].path);
+    }
+  }
+
+  async function refreshNote(path, cachedAt) {
+    if (Date.now() - cachedAt < 15000) return;
+    try {
+      const r = await api("/api/note?path=" + encodeURIComponent(path));
+      if (current !== path && current !== r.path) return;
+      if (dirty || content !== savedContent) return;
+      if (r.content !== content) {
+        content = r.content;
+        savedContent = r.content;
+      }
+      rememberNote(r.path, r.content);
+    } catch {}
   }
 
   function onInput() {
@@ -319,6 +382,7 @@
     if (!confirm(t("confirm.delete", current))) return;
     try {
       await api("/api/delete", { method: "POST", ...jsonBody({ path: current }) });
+      noteCache.delete(current);
       current = "";
       content = "";
       savedContent = "";
@@ -397,6 +461,7 @@
       await api("/api/logout", { method: "POST" });
     } catch {}
     needLogin = true;
+    noteCache.clear();
     current = "";
     content = "";
   }
@@ -471,7 +536,7 @@
       {#if hits.length}
         <div class="hits">
           {#each hits as h (h.path)}
-            <button class="hit" on:click={() => pickHit(h)}>
+            <button class="hit" on:click={() => pickHit(h)} on:mouseenter={() => prefetchNote(h.path)}>
               <div class="h-path">{h.path}</div>
               <div class="h-title">{h.title}</div>
               <div class="h-snip">{h.snippet}</div>
@@ -488,6 +553,8 @@
           class:active={node.path === current}
           style={`padding-left:${8 + node.depth * 14}px`}
           on:click={() => (node.kind === "dir" ? toggle(node.path) : openNote(node.path))}
+          on:mouseenter={() => node.kind === "note" && prefetchNote(node.path)}
+          on:focus={() => node.kind === "note" && prefetchNote(node.path)}
         >
           {#if node.kind === "dir"}
             <span class="caret" class:open={!collapsed.has(node.path)}><Icon name="chevron" size={13} /></span>
