@@ -1,6 +1,6 @@
 {
-  "name": "nonote",
-  "short_name": "nonote",
+  "name": "NoNote",
+  "short_name": "NoNote",
   "description": "Fast, file-first notes",
   "start_url": "/",
   "display": "standalone",

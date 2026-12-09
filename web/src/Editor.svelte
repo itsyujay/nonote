@@ -102,9 +102,20 @@
                 backgroundColor: "transparent",
                 color: "var(--text)",
               },
-              ".cm-scroller": { overflow: "auto", fontFamily: "var(--mono)" },
-              ".cm-content": { padding: "18px 0 40vh", caretColor: "var(--text)" },
-              ".cm-line": { padding: "0 max(18px, 6vw)" },
+              ".cm-scroller": {
+                overflow: "auto",
+                fontFamily: "var(--sans)",
+              },
+              ".cm-content": {
+                padding: "36px 0 42vh",
+                maxWidth: "840px",
+                margin: "0 auto",
+                fontFamily: "var(--sans)",
+                fontSize: "16px",
+                lineHeight: "1.8",
+                caretColor: "var(--text)",
+              },
+              ".cm-line": { padding: "0 var(--editor-pad)" },
               ".cm-activeLine": { backgroundColor: "transparent" },
               ".cm-selectionBackground, &.cm-focused .cm-selectionBackground, ::selection": {
                 backgroundColor: "var(--accent-soft)",
@@ -112,7 +123,7 @@
               "&.cm-focused": { outline: "none" },
               ".cm-cursor": { borderLeftColor: "var(--text)" },
             },
-            { dark: false }
+            { dark: document.documentElement.dataset.theme === "dark" }
           ),
         ],
       }),
@@ -124,6 +135,15 @@
     const onTaskMouseDown = (event) => {
       const el = event.target;
       if (!(el instanceof Element)) return;
+      const editable = el.closest("[data-edit-from]");
+      if (editable) {
+        event.preventDefault();
+        event.stopPropagation();
+        const from = Number(editable.dataset.editFrom);
+        view.dispatch({ selection: { anchor: from }, scrollIntoView: true });
+        view.focus();
+        return;
+      }
       const box = el.closest(".cm-taskbox");
       if (!box) return;
       event.preventDefault();

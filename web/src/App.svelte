@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
+  import Mark from "./Mark.svelte";
 
   let status = { locked: false, encrypted: false, auth: "pass", notes: 0, version: "", spaces: [], default_note: null };
   let spaces = [];
@@ -27,11 +28,26 @@
   let toastTimer;
   let searchTimer;
   let saveTimer;
+  let theme = "system";
   let fileInput;
   let editorRef;
   let editorComp = null;
   let editorPromise = null;
   let searchEl;
+
+  $: themeIcon = theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor";
+  $: themeLabel = theme === "dark" ? "深色" : theme === "light" ? "浅色" : "跟随系统";
+
+  function applyTheme() {
+    if (theme === "system") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", theme);
+    localStorage.setItem("nonote.theme", theme);
+  }
+
+  function cycleTheme() {
+    theme = theme === "system" ? "light" : theme === "light" ? "dark" : "system";
+    applyTheme();
+  }
 
   function ensureEditor() {
     if (!editorPromise) {
@@ -337,6 +353,8 @@
   }
 
   onMount(() => {
+    theme = localStorage.getItem("nonote.theme") || "system";
+    applyTheme();
     boot();
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -368,8 +386,8 @@
 
   <aside class="sidebar" class:open={sidebarOpen}>
     <div class="brand">
-      <img class="brand-mark" src="/icon.svg?v=2" alt="" />
-      <span>nonote</span>
+      <Mark size={26} />
+      <span class="wordmark">NoNote</span>
       <span class="grow"></span>
       <button class="icon-btn" title="新建笔记" on:click={() => openNew("note")}><Icon name="plus" /></button>
       <button class="icon-btn" title="新建文件夹" on:click={() => openNew("dir")}><Icon name="folder" /></button>
@@ -455,6 +473,9 @@
           <span class="label">{saving ? "保存中" : "有改动"}</span>
         </span>
       {/if}
+      <button class="icon-btn" title={`主题：${themeLabel}`} on:click={cycleTheme}>
+        <Icon name={themeIcon} />
+      </button>
       <button class="icon-btn" title="上传附件" on:click={() => fileInput.click()}><Icon name="upload" /></button>
       <button class="icon-btn danger" title="删除" on:click={removeCurrent}><Icon name="trash" /></button>
       <input type="file" bind:this={fileInput} on:change={onFile} style="display:none" />
@@ -476,6 +497,7 @@
       {/if}
     {:else}
       <div class="empty">
+        <Mark size={56} />
         <div>选择一篇笔记，或点右上角 + 新建</div>
       </div>
     {/if}
