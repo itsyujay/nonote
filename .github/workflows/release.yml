@@ -147,4 +147,5 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: gh release create "${GITHUB_REF_NAME}" assets/*.tar.gz --title "nonote ${GITHUB_REF_NAME}" --notes-file notes.md
