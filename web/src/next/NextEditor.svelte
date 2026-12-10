@@ -182,6 +182,7 @@
       ? { ...head, text }
       : { id: head.id, type: "paragraph", text, depth: 0 };
     if (!text) Object.assign(merged, { type: "paragraph", depth: 0, checked: false });
+    paint(startEd, merged.text);
     blocks = [...blocks.slice(0, i), merged, ...blocks.slice(j + 1)];
     commit();
     focusBlock(merged.id, "end");
@@ -563,6 +564,12 @@
     return { update: apply };
   }
 
+  function paint(el, text) {
+    if (!el) return;
+    const html = inlineToHtml(text);
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
   function onKeydown(event, block, index) {
     const el = event.currentTarget;
 
@@ -627,12 +634,13 @@
 
     if (event.key === " " && !event.shiftKey && block.type !== "code") {
       const current = htmlToInline(el.innerHTML);
-      const taskMatch = /^[-*+]\s*\[([ xX])\]$/.exec(current);
+      const taskMatch = /^(?:[-*+]\s*)?\[([ xX])\]$/.exec(current);
       if (taskMatch) {
         event.preventDefault();
         block.type = "task";
         block.checked = taskMatch[1].toLowerCase() === "x";
         block.text = "";
+        paint(el, "");
         blocks = [...blocks];
         commit();
         focusBlock(block.id, "start");
@@ -660,13 +668,13 @@
           block.type = "bullet";
         }
         block.text = "";
+        paint(el, "");
         blocks = [...blocks];
         commit();
         focusBlock(block.id, "start");
         return;
       }
     }
-
     if (event.key === "Enter" && !event.shiftKey && block.type !== "code") {
       event.preventDefault();
       const listy = block.type === "bullet" || block.type === "ordered" || block.type === "task";
@@ -686,6 +694,7 @@
       }
       const [before, after] = splitAtCaret(el);
       block.text = before;
+      paint(el, before);
       const next = {
         id: `n${nid++}`,
         type: block.type === "bullet" || block.type === "ordered" || block.type === "task" ? block.type : "paragraph",
@@ -704,6 +713,7 @@
       event.preventDefault();
       const [before, after] = splitAtCaret(el);
       block.text = before;
+      paint(el, before);
       const next = {
         id: `n${nid++}`,
         type: block.type === "bullet" || block.type === "ordered" || block.type === "task" ? block.type : "paragraph",
@@ -722,7 +732,9 @@
       const prev = blocks[index - 1];
       if (prev.type === "code" || prev.type === "hr" || prev.type === "frontmatter") return;
       event.preventDefault();
-      prev.text = prev.text ? `${prev.text}\n${block.text}` : block.text;
+      prev.text = prev.text ? `${prev.text}${block.text}` : block.text;
+      const prevEl = root.querySelector(`.editable[data-id="${prev.id}"]`);
+      paint(prevEl, prev.text);
       blocks.splice(index, 1);
       blocks = [...blocks];
       commit();
