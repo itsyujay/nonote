@@ -13,6 +13,7 @@
   let current = "";
   let content = "";
   let savedContent = "";
+  let baseMtime = 0;
   let dirty = false;
   let saving = false;
   let needLogin = false;
@@ -439,6 +440,7 @@
 
   async function openNote(path, updateHash = true) {
     path = withSpace(path);
+    baseMtime = 0;
     if (dirty) await save();
     const cached = noteCache.get(path);
     if (cached) {
@@ -463,6 +465,7 @@
       current = r.path;
       content = r.content;
       savedContent = r.content;
+      baseMtime = r.mtime || 0;
       dirty = false;
       syncSpace(r.path);
       rememberNote(r.path, r.content);
@@ -485,17 +488,32 @@
     if (!current || !dirty) return;
     saving = true;
     const snapshot = content;
+    const path = current;
     try {
-      await api("/api/note", {
-        method: "PUT",
-        ...jsonBody({ path: current, content: snapshot }),
-      });
+      const payload = { path, content: snapshot };
+      if (baseMtime) payload.base_mtime = baseMtime;
+      let result;
+      try {
+        result = await api("/api/note", { method: "PUT", ...jsonBody(payload) });
+      } catch (err) {
+        if (!/changed on the server/i.test(String(err && err.message))) throw err;
+        if (!confirm(t("save.conflict"))) {
+          toastMsg(t("save.conflictKept"));
+          return;
+        }
+        result = await api("/api/note", {
+          method: "PUT",
+          ...jsonBody({ path, content: snapshot }),
+        });
+      }
+      if (result && result.mtime) baseMtime = result.mtime;
+      if (current !== path) return;
       savedContent = snapshot;
       dirty = content !== savedContent;
-      rememberNote(current, snapshot);
+      rememberNote(path, snapshot);
       markSelfWrite();
-      evictCachedNotes(current);
-      cacheNoteCopy(current, snapshot);
+      evictCachedNotes(path);
+      cacheNoteCopy(path, snapshot);
     } catch (e) {
       toastMsg(e.message);
     } finally {
@@ -614,6 +632,7 @@
       if (current === m.path) {
         lastMeta = m;
         lastRev = m.rev;
+        baseMtime = m.mtime;
       }
     } catch {
       lastMeta = null;
@@ -658,6 +677,7 @@
       if (note.content !== savedContent) {
         content = note.content;
         savedContent = note.content;
+        baseMtime = m.mtime;
         dirty = false;
         toastMsg(t("note.updated"));
       }
@@ -773,6 +793,7 @@
     current = "";
     content = "";
     savedContent = "";
+    baseMtime = 0;
     dirty = false;
     backlinks = [];
     backlinksPath = "";

@@ -193,12 +193,21 @@ async fn get_note(
 struct NoteBody {
     path: String,
     content: String,
+    #[serde(default)]
+    base_mtime: Option<u64>,
 }
 
 async fn put_note(
     State(state): State<Arc<AppState>>,
     Json(body): Json<NoteBody>,
 ) -> Result<Json<Value>, AppError> {
+    if let Some(base) = body.base_mtime {
+        if let Some(current) = state.vault.mtime(&body.path) {
+            if current != base {
+                return Err(AppError::Conflict("note changed on the server".into()));
+            }
+        }
+    }
     state.vault.write_note(&body.path, &body.content)?;
     state.reindex();
     Ok(Json(

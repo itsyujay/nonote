@@ -12,7 +12,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
 - **Real folder tree** — create, nest and move folders and notes; hover a row for rename/delete, folders included, and deleting the open note opens the first remaining one.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `append_note`, `edit_note`, `search_notes`, `move_path`, `create_folder`, `delete_path`, `list_attachments`.
-- **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move.
+- **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move; saving compares the mtime you loaded, so a note changed elsewhere asks before it is overwritten.
 - **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.
 - **Search** — full-text with highlighted hits, ↑/↓ and Enter to pick, Ctrl/Cmd+K to focus.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.

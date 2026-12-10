@@ -751,7 +751,7 @@ impl Vault {
             .ok()?
             .duration_since(std::time::UNIX_EPOCH)
             .ok()
-            .map(|d| d.as_secs())
+            .map(|d| d.as_millis() as u64)
     }
 
     pub fn first_note(&self) -> Option<String> {
