@@ -637,7 +637,7 @@ fn asset_response(path: &str, data: Vec<u8>) -> Response {
     let mime = mime_guess::from_path(path).first_or_octet_stream();
     let cache = if path.starts_with("assets/") {
         "public, max-age=31536000, immutable"
-    } else if path == "index.html" {
+    } else if path == "index.html" || path == "sw.js" {
         "no-cache"
     } else {
         "public, max-age=3600"

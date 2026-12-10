@@ -205,6 +205,8 @@ button { cursor: pointer; }
 }
 .save-state .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .save-state.saving .dot { background: var(--accent); animation: savpulse 1s ease-in-out infinite; }
+.save-state.offline { color: var(--muted); }
+.save-state.offline .dot { background: var(--faint); }
 @keyframes savpulse { 50% { opacity: 0.35; } }
 
 .menu-btn { display: none; }

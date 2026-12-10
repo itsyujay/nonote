@@ -26,6 +26,7 @@
   let captureText = "";
   let capturing = false;
   let captureEl;
+  let online = typeof navigator === "undefined" ? true : navigator.onLine;
   let sidebarOpen = false;
   let showNew = false;
   let newKind = "note";
@@ -370,7 +371,7 @@
       if (editorRef) editorRef.focus();
     } catch (e) {
       if (e.message !== "login required") {
-        toastMsg(e.message);
+        toastMsg(!navigator.onLine ? t("app.offlineNote") : e.message);
         throw e;
       }
     }
@@ -938,6 +939,12 @@
     try {
       await api("/api/logout", { method: "POST" });
     } catch {}
+    if (typeof caches !== "undefined") {
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+        .catch(() => {});
+    }
     needLogin = true;
     noteCache.clear();
     current = "";
@@ -954,8 +961,15 @@
     applyAccent();
     boot();
     flushQueue();
-    const onOnline = () => flushQueue();
+    const onOnline = () => {
+      online = true;
+      flushQueue();
+    };
+    const onOffline = () => {
+      online = false;
+    };
     window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     const onKey = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -986,6 +1000,7 @@
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("hashchange", route);
       window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(poll);
     };
@@ -1141,6 +1156,12 @@
           {/if}
         {/each}
       </div>
+      {#if !online}
+        <span class="save-state offline">
+          <span class="dot"></span>
+          <span class="label">{t("app.offline")}</span>
+        </span>
+      {/if}
       {#if dirty || saving}
         <span class="save-state" class:saving>
           <span class="dot"></span>
