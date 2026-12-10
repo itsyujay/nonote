@@ -19,12 +19,6 @@ jobs:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             asset: nonote-windows-x86_64
-          - os: macos-13
-            target: x86_64-apple-darwin
-            asset: nonote-macos-x86_64
-          - os: macos-14
-            target: aarch64-apple-darwin
-            asset: nonote-macos-aarch64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -66,8 +60,45 @@ jobs:
           path: ${{ matrix.asset }}.tar.gz
           if-no-files-found: error
 
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build UI
+        run: cd web && npm ci && npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Build both architectures
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$target"
+            arch="${target%%-apple-darwin}"
+            mkdir -p "dist-$arch"
+            cp "target/$target/release/nonote" "dist-$arch/"
+            cp README.md LICENSE "dist-$arch/"
+            tar -C "dist-$arch" -czf "nonote-macos-$arch.tar.gz" .
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nonote-macos
+          path: nonote-macos-*.tar.gz
+          if-no-files-found: error
+
   publish:
-    needs: build
+    needs: [build, macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
