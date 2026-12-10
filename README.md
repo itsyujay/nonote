@@ -16,8 +16,9 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.
 - **Search** — full-text with highlighted hits, ↑/↓ and Enter to pick, Ctrl/Cmd+K to focus.
 - **PWA capture** — install on a phone, share text to nonote, or use `POST /capture`.
-- **Offline read** — a service worker caches the shell, the tree and note bodies you have opened (or hovered), so recent notes open without a network; an Offline pill shows the state and logging out clears the browser caches.
+- **Offline read** — a service worker caches the shell, the tree and note bodies you have opened (or hovered), so recent notes open without a network; an Offline pill shows the state, deletes and renames evict cached copies, a note removed elsewhere closes itself, and logging out clears the browser caches.
 - **Quick capture** — the sidebar field appends a timestamped bullet to today's note (`Journal/YYYY-MM-DD.md`) and keeps focus for the next thought; captures made offline are queued in the browser and sent when the connection returns. `POST /api/today` and `POST /api/capture` do the same over HTTP.
+- **Trash** — deletes move to a trash panel; restore an entry to its original path or delete it (or the whole bin) permanently.
 - **Attachments** — upload from the UI or API; a panel lists them with image previews, sizes, insert/copy-link/delete, dropping any file into a note uploads and links it, and clicking an image opens it full size.
 
 ![nonote](docs/desktop.png)
@@ -145,6 +146,8 @@ Tools:
 | `create_folder` | Create a folder |
 | `delete_path` | Move a note or folder to the trash |
 | `list_attachments` | List uploaded files |
+| `list_trash` | List trashed entries |
+| `restore_trash` | Restore an entry to its original path |
 
 A logged-in session cookie is also accepted, which is handy for browser-based MCP clients.
 
@@ -165,6 +168,9 @@ A logged-in session cookie is also accepted, which is handy for browser-based MC
 | `POST` | `/api/mkdir` | Create a folder |
 | `POST` | `/api/move` | Move/rename |
 | `POST` | `/api/delete` | Move to trash |
+| `GET` | `/api/trash` | List trashed entries |
+| `POST` | `/api/restore` | Restore by trash entry name |
+| `POST` | `/api/purge` | Delete a trash entry forever |
 | `POST` | `/api/today` | Open (create if missing) today's daily note |
 | `POST` | `/api/capture` | Append `{"text"}` to today's note |
 | `POST` | `/api/upload` | Multipart upload (`file`) |
@@ -220,7 +226,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 30.6 KB gzip |
+| Initial JS | 34.6 KB gzip |
 | Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -231,7 +237,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 36 KB | 30.6 KB |
+| Initial JS (gzip) | 36 KB | 34.6 KB |
 | Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |

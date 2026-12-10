@@ -149,6 +149,20 @@ fn tool_list() -> Vec<Value> {
             }),
         ),
         tool(
+            "list_trash",
+            "List trashed notes and folders with their original paths.",
+            json!({ "type": "object", "properties": {}, "additionalProperties": false }),
+        ),
+        tool(
+            "restore_trash",
+            "Restore a trashed entry to its original path.",
+            json!({
+                "type": "object",
+                "properties": { "name": { "type": "string", "description": "entry name from list_trash" } },
+                "required": ["name"]
+            }),
+        ),
+        tool(
             "list_attachments",
             "List uploaded attachments.",
             json!({ "type": "object", "properties": {}, "additionalProperties": false }),
@@ -231,6 +245,22 @@ fn call_tool(state: &AppState, params: &Value) -> Result<Value, (i32, String)> {
                 Ok(()) => {
                     state.reindex();
                     Ok(text(format!("Moved {path} to trash")))
+                }
+                Err(e) => Ok(text(format!("ERROR: {e}"))),
+            }
+        }
+        "list_trash" => match state.vault.list_trash() {
+            Ok(list) => Ok(text(
+                serde_json::to_string_pretty(&list).unwrap_or_else(|_| "[]".into()),
+            )),
+            Err(e) => Ok(text(format!("ERROR: {e}"))),
+        },
+        "restore_trash" => {
+            let name = arg_str(&args, "name")?;
+            match state.vault.restore_trash(&name) {
+                Ok(path) => {
+                    state.reindex();
+                    Ok(text(format!("Restored {path}")))
                 }
                 Err(e) => Ok(text(format!("ERROR: {e}"))),
             }

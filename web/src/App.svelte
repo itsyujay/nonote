@@ -52,6 +52,8 @@
   let settingsPromise = null;
   let attachmentsOpen = false;
   let attachments = [];
+  let trashOpen = false;
+  let trashItems = [];
   let previewSrc = "";
   let fileInput;
   let editorRef;
@@ -159,11 +161,113 @@
       await api("/api/delete", { method: "POST", ...jsonBody({ path }) });
       markSelfWrite();
       attachments = attachments.filter((a) => a.path !== path);
+      await evictCachedFile(path);
       toastMsg(t("toast.deleted"));
       await reloadTreeQuietly();
     } catch (e) {
       toastMsg(e.message);
     }
+  }
+
+  async function openTrash() {
+    trashOpen = true;
+    try {
+      const list = await api("/api/trash");
+      trashItems = Array.isArray(list) ? list : [];
+    } catch {
+      trashItems = [];
+    }
+  }
+
+  async function evictCachedNotes(path) {
+    if (typeof caches === "undefined" || !path) return;
+    const prefix = path.replace(/\.md$/i, "");
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        const url = new URL(req.url);
+        if (url.pathname !== "/api/note") continue;
+        const cached = url.searchParams.get("path") || "";
+        if (cached === path || cached.startsWith(prefix + "/")) await cache.delete(req);
+      }
+    }
+  }
+
+  async function evictCachedFile(path) {
+    if (typeof caches === "undefined" || !path) return;
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        const url = new URL(req.url);
+        if (url.pathname === "/files/" + path.replace(/^\/+/, "")) await cache.delete(req);
+      }
+    }
+  }
+
+  async function evictTreeCache() {
+    if (typeof caches === "undefined") return;
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const req of await cache.keys()) {
+        if (new URL(req.url).pathname === "/api/tree") await cache.delete(req);
+      }
+    }
+  }
+
+  async function cacheNoteCopy(path, content) {
+    if (typeof caches === "undefined" || !path) return;
+    const url = "/api/note?path=" + encodeURIComponent(path);
+    const body = JSON.stringify({ path, content, mtime: Date.now() });
+    for (const name of await caches.keys()) {
+      if (!name.includes("-notes-")) continue;
+      const cache = await caches.open(name);
+      await cache.put(
+        url,
+        new Response(body, { headers: { "Content-Type": "application/json" } })
+      );
+    }
+  }
+
+  async function restoreTrash(item) {
+    try {
+      const r = await api("/api/restore", { method: "POST", ...jsonBody({ name: item.name }) });
+      markSelfWrite();
+      trashItems = trashItems.filter((x) => x.name !== item.name);
+      if (item.original) await evictCachedNotes(item.original);
+      await evictTreeCache();
+      await reloadTreeQuietly();
+      toastMsg(t("trash.restored", r.path));
+    } catch (e) {
+      toastMsg(e.message);
+    }
+  }
+
+  async function purgeTrash(item) {
+    if (!confirm(t("trash.purgeConfirm", item.original || item.name))) return;
+    try {
+      await api("/api/purge", { method: "POST", ...jsonBody({ name: item.name }) });
+      trashItems = trashItems.filter((x) => x.name !== item.name);
+      if (item.original) await evictCachedNotes(item.original);
+      toastMsg(t("trash.purged"));
+    } catch (e) {
+      toastMsg(e.message);
+    }
+  }
+
+  async function emptyTrash() {
+    if (!trashItems.length) return;
+    if (!confirm(t("trash.emptyConfirm", trashItems.length))) return;
+    const items = [...trashItems];
+    let done = 0;
+    for (const item of items) {
+      try {
+        await api("/api/purge", { method: "POST", ...jsonBody({ name: item.name }) });
+        if (item.original) await evictCachedNotes(item.original);
+        done++;
+      } catch {}
+    }
+    trashItems = [];
+    toastMsg(t("trash.emptied", done));
   }
 
   async function openSettings() {
@@ -390,6 +494,8 @@
       dirty = content !== savedContent;
       rememberNote(current, snapshot);
       markSelfWrite();
+      evictCachedNotes(current);
+      cacheNoteCopy(current, snapshot);
     } catch (e) {
       toastMsg(e.message);
     } finally {
@@ -520,7 +626,16 @@
     let m;
     try {
       m = await api("/api/meta?path=" + encodeURIComponent(current));
-    } catch {
+    } catch (e) {
+      if (navigator.onLine && /not found/i.test(String(e && e.message))) {
+        const gone = current;
+        toastMsg(t("note.gone"));
+        noteCache.delete(gone);
+        await evictCachedNotes(gone);
+        clearOpenNote();
+        await reloadTreeQuietly();
+        await openFallback();
+      }
       return;
     }
     if (m.path !== current) return;
@@ -577,6 +692,7 @@
       }
       showNew = false;
       markSelfWrite();
+      await evictTreeCache();
       skipRoute = true;
       try {
         await loadTree();
@@ -622,6 +738,9 @@
       await api("/api/move", { method: "POST", ...jsonBody({ from: source, to: target }) });
       noteCache.delete(source);
       noteCache.delete(target);
+      await evictCachedNotes(source);
+      await evictCachedNotes(target);
+      await evictTreeCache();
       renaming = false;
       markSelfWrite();
       if (nextOpen) current = "";
@@ -671,6 +790,8 @@
     try {
       await api("/api/delete", { method: "POST", ...jsonBody({ path }) });
       noteCache.delete(path);
+      await evictCachedNotes(path);
+      await evictTreeCache();
       markSelfWrite();
       const affected = current === path || current.startsWith(path + "/");
       if (affected) clearOpenNote();
@@ -826,10 +947,12 @@
       toastMsg(t("capture.saved"));
       noteCache.delete(r.path);
       markSelfWrite();
+      await evictTreeCache();
       await reloadTreeQuietly();
       try {
         const note = await api("/api/note?path=" + encodeURIComponent(r.path));
         rememberNote(note.path, note.content);
+        cacheNoteCopy(note.path, note.content);
         if (current === note.path && !dirty) {
           content = note.content;
           savedContent = note.content;
@@ -856,6 +979,7 @@
   async function openToday() {
     try {
       const r = await api("/api/today", { method: "POST", ...jsonBody({}) });
+      await evictTreeCache();
       await reloadTreeQuietly();
       await openNote(r.path);
     } catch (e) {
@@ -978,6 +1102,7 @@
       if (e.key === "Escape") {
         previewSrc = "";
         attachmentsOpen = false;
+        trashOpen = false;
         closeMenu();
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -1137,6 +1262,7 @@
     <div class="side-foot">
       <span>{status.notes} {t("app.notes")}</span>
       <span class="grow"></span>
+      <button class="icon-btn" title={t("app.trash")} on:click={openTrash}><Icon name="trash" size={14} /></button>
       {#if status.auth !== "none"}
         <button class="icon-btn" title={t("app.logout")} on:click={logout}><Icon name="x" size={14} /></button>
       {/if}
@@ -1368,6 +1494,54 @@
         deleteNode(path);
       }}
     >{t("app.delete")}</button>
+  </div>
+{/if}
+
+{#if trashOpen}
+  <div
+    class="overlay"
+    role="dialog"
+    aria-modal="true"
+    tabindex="-1"
+    on:click|self={() => (trashOpen = false)}
+    on:keydown={(e) => {
+      if (e.key === "Escape") trashOpen = false;
+    }}
+  >
+    <div class="card trash-card">
+      <div class="settings-head">
+        <h2>{t("trash.title")}</h2>
+        {#if trashItems.length}
+          <button class="btn" on:click={emptyTrash}>{t("trash.emptyAction")}</button>
+        {/if}
+        <button class="icon-btn" title={t("settings.close")} on:click={() => (trashOpen = false)}>
+          <Icon name="x" />
+        </button>
+      </div>
+      {#if trashItems.length === 0}
+        <p class="files-empty">{t("trash.empty")}</p>
+      {:else}
+        <div class="trash-list">
+          {#each trashItems as item (item.name)}
+            <div class="trash-item">
+              <div class="trash-main">
+                <div class="trash-name">{item.original || item.name}</div>
+                <div class="trash-meta">
+                  {item.kind === "dir" ? t("trash.folder") : t("trash.file")}
+                  · {new Date(item.at).toLocaleString()}{item.original ? "" : " · " + t("trash.unknown")}
+                </div>
+              </div>
+              <button class="btn" disabled={!item.original} on:click={() => restoreTrash(item)}>
+                {t("trash.restore")}
+              </button>
+              <button class="icon-btn danger" title={t("trash.purge")} on:click={() => purgeTrash(item)}>
+                <Icon name="trash" size={14} />
+              </button>
+            </div>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 {/if}
 

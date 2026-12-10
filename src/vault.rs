@@ -515,7 +515,7 @@ impl Vault {
     }
 
     pub fn delete(&self, rel: &str) -> Result<(), AppError> {
-        let (idx, _) = self.split(rel)?;
+        let (idx, inner) = self.split(rel)?;
         if self.spaces[idx].read_only {
             return Err(AppError::BadRequest("space is read-only".into()));
         }
@@ -528,12 +528,99 @@ impl Vault {
             .file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_else(|| "item".into());
-        let trash = self
-            .base
-            .join(NONOTE_DIR)
-            .join("trash")
-            .join(format!("{stamp}-{name}"));
-        std::fs::rename(src, trash)?;
+        let trash_dir = self.base.join(NONOTE_DIR).join("trash");
+        let entry = format!("{stamp}-{name}");
+        let trash = trash_dir.join(&entry);
+        std::fs::rename(src, &trash)?;
+        let original = format!("{}/{}", self.spaces[idx].name, inner);
+        let sidecar = trash_dir.join(format!("{entry}.restore.json"));
+        let _ = std::fs::write(sidecar, serde_json::json!({ "path": original }).to_string());
+        Ok(())
+    }
+
+    pub fn list_trash(&self) -> Result<Vec<serde_json::Value>, AppError> {
+        let dir = self.base.join(NONOTE_DIR).join("trash");
+        let mut out = Vec::new();
+        if !dir.exists() {
+            return Ok(out);
+        }
+        for ent in std::fs::read_dir(&dir)?.filter_map(|e| e.ok()) {
+            let name = ent.file_name().to_string_lossy().to_string();
+            if name.ends_with(".restore.json") {
+                continue;
+            }
+            let sidecar = dir.join(format!("{name}.restore.json"));
+            let original = std::fs::read_to_string(&sidecar)
+                .ok()
+                .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+                .and_then(|v| v.get("path").and_then(|p| p.as_str()).map(str::to_string));
+            let at = name
+                .split('-')
+                .next()
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            let is_dir = ent.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            out.push(serde_json::json!({
+                "name": name,
+                "original": original,
+                "at": at,
+                "kind": if is_dir { "dir" } else { "file" }
+            }));
+        }
+        out.sort_by(|a, b| {
+            b.get("at")
+                .and_then(|v| v.as_u64())
+                .cmp(&a.get("at").and_then(|v| v.as_u64()))
+        });
+        Ok(out)
+    }
+
+    pub fn restore_trash(&self, trash_name: &str) -> Result<String, AppError> {
+        let dir = self.base.join(NONOTE_DIR).join("trash");
+        let src = dir.join(trash_name);
+        if trash_name.contains('/') || trash_name.contains('\\') || !src.exists() {
+            return Err(AppError::NotFound("trash entry not found".into()));
+        }
+        let sidecar = dir.join(format!("{trash_name}.restore.json"));
+        let meta: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&sidecar)?)
+            .map_err(|_| AppError::BadRequest("trash entry has no original path".into()))?;
+        let original = meta
+            .get("path")
+            .and_then(|p| p.as_str())
+            .ok_or_else(|| AppError::BadRequest("trash entry has no original path".into()))?;
+        let (idx, inner) = self.split(original)?;
+        if self.spaces[idx].read_only {
+            return Err(AppError::BadRequest("space is read-only".into()));
+        }
+        let dest = self.spaces[idx]
+            .root
+            .join(inner.replace('/', std::path::MAIN_SEPARATOR_STR));
+        if dest.exists() {
+            return Err(AppError::Conflict("destination already exists".into()));
+        }
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(&src, &dest)?;
+        let _ = std::fs::remove_file(&sidecar);
+        Ok(original.to_string())
+    }
+
+    pub fn purge_trash(&self, trash_name: &str) -> Result<(), AppError> {
+        let dir = self.base.join(NONOTE_DIR).join("trash");
+        if trash_name.contains('/') || trash_name.contains('\\') {
+            return Err(AppError::BadRequest("invalid trash entry".into()));
+        }
+        let src = dir.join(trash_name);
+        if !src.exists() {
+            return Err(AppError::NotFound("trash entry not found".into()));
+        }
+        if src.is_dir() {
+            std::fs::remove_dir_all(&src)?;
+        } else {
+            std::fs::remove_file(&src)?;
+        }
+        let _ = std::fs::remove_file(dir.join(format!("{trash_name}.restore.json")));
         Ok(())
     }
 
@@ -871,6 +958,34 @@ mod tests {
         assert_eq!(v.read_note("notes/a.md").unwrap(), "z YY z");
         let (mtime, size) = v.stamp("notes/a.md").unwrap();
         assert!(size == 6 && mtime > 0, "size={size} mtime={mtime}");
+    }
+
+    #[test]
+    fn trash_lists_and_restores() {
+        let dir = TempDir::new().unwrap();
+        let cfg = cfg_one(dir.path(), true);
+        let v = Vault::new(&cfg, dir.path()).unwrap();
+        v.unlock("test-pass-123", &cfg).unwrap();
+        v.write_note("notes/gone.md", "secret").unwrap();
+        v.delete("notes/gone.md").unwrap();
+        assert!(v.read_note("notes/gone.md").is_err());
+
+        let trash = v.list_trash().unwrap();
+        assert_eq!(trash.len(), 1);
+        assert_eq!(trash[0]["original"].as_str(), Some("notes/gone.md"));
+        let entry = trash[0]["name"].as_str().unwrap().to_string();
+        assert_eq!(v.restore_trash(&entry).unwrap(), "notes/gone.md");
+        assert_eq!(v.read_note("notes/gone.md").unwrap(), "secret");
+        assert!(v.list_trash().unwrap().is_empty());
+
+        v.delete("notes/gone.md").unwrap();
+        let entry = v.list_trash().unwrap()[0]["name"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        v.purge_trash(&entry).unwrap();
+        assert!(v.list_trash().unwrap().is_empty());
+        assert!(v.purge_trash(&entry).is_err());
     }
 
     #[test]

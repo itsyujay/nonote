@@ -30,6 +30,9 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/api/mkdir", post(mkdir))
         .route("/api/move", post(move_path))
         .route("/api/delete", post(delete_path))
+        .route("/api/trash", get(list_trash))
+        .route("/api/restore", post(restore_trash))
+        .route("/api/purge", post(purge_trash))
         .route("/api/today", post(today_note))
         .route("/api/capture", post(capture_text))
         .route("/api/search", get(search))
@@ -237,6 +240,32 @@ async fn delete_path(
 ) -> Result<Json<Value>, AppError> {
     state.vault.delete(&body.path)?;
     state.reindex();
+    Ok(Json(json!({ "ok": true })))
+}
+
+async fn list_trash(State(state): State<Arc<AppState>>) -> Result<Json<Value>, AppError> {
+    Ok(Json(json!(state.vault.list_trash()?)))
+}
+
+#[derive(Deserialize)]
+struct TrashBody {
+    name: String,
+}
+
+async fn restore_trash(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<TrashBody>,
+) -> Result<Json<Value>, AppError> {
+    let path = state.vault.restore_trash(&body.name)?;
+    state.reindex();
+    Ok(Json(json!({ "ok": true, "path": path })))
+}
+
+async fn purge_trash(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<TrashBody>,
+) -> Result<Json<Value>, AppError> {
+    state.vault.purge_trash(&body.name)?;
     Ok(Json(json!({ "ok": true })))
 }
 
