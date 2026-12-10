@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import Icon from "./Icon.svelte";
   import Mark from "./Mark.svelte";
-  import { messages } from "./i18n.js";
+  import zhDict from "./i18n-zh.js";
 
   let status = { locked: false, encrypted: false, auth: "pass", notes: 0, version: "", spaces: [], default_note: null };
   let spaces = [];
@@ -53,6 +53,10 @@
   let settingsOpen = false;
   let settingsComp = null;
   let settingsPromise = null;
+  let attachmentsComp = null;
+  let attachmentsPromise = null;
+  let trashComp = null;
+  let trashPromise = null;
   let attachmentsOpen = false;
   let attachments = [];
   let trashOpen = false;
@@ -65,9 +69,23 @@
   let searchEl;
 
   $: resolvedLang = lang === "system" ? (navigator.language.toLowerCase().startsWith("zh") ? "zh" : "en") : lang;
+
+  let dict = zhDict;
+  let enDict = null;
+
+  async function applyLangDict(code) {
+    if (code === "zh") {
+      if (dict !== zhDict) dict = zhDict;
+      return;
+    }
+    if (!enDict) enDict = (await import("./i18n-en.js")).default;
+    if (dict !== enDict) dict = enDict;
+  }
+
+  $: if (resolvedLang) applyLangDict(resolvedLang);
+
   $: t = (key, ...args) => {
-    const table = messages[resolvedLang] || messages.zh;
-    let out = table[key] || messages.zh[key] || key;
+    let out = dict[key] || zhDict[key] || key;
     args.forEach((v, i) => (out = out.replace(`{${i}}`, v)));
     return out;
   };
@@ -123,17 +141,14 @@
     return path.split("/").pop();
   }
 
-  function isImageFile(path) {
-    return /\.(png|jpe?g|gif|webp|svg|avif|bmp)$/i.test(path);
-  }
-
-  function formatSize(bytes) {
-    if (!bytes) return "0 KB";
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  }
-
   async function openAttachments() {
+    if (!attachmentsPromise) {
+      attachmentsPromise = import("./Attachments.svelte").then((m) => {
+        attachmentsComp = m.default;
+        return m.default;
+      });
+    }
+    await attachmentsPromise;
     attachmentsOpen = true;
     try {
       const list = await api("/api/attachments");
@@ -173,6 +188,13 @@
   }
 
   async function openTrash() {
+    if (!trashPromise) {
+      trashPromise = import("./Trash.svelte").then((m) => {
+        trashComp = m.default;
+        return m.default;
+      });
+    }
+    await trashPromise;
     trashOpen = true;
     try {
       const list = await api("/api/trash");
@@ -1512,52 +1534,16 @@
   />
 {/if}
 
-{#if attachmentsOpen}
-  <div
-    class="overlay"
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    on:click|self={() => (attachmentsOpen = false)}
-    on:keydown={(e) => {
-      if (e.key === "Escape") attachmentsOpen = false;
-    }}
-  >
-    <div class="card files-card">
-      <div class="settings-head">
-        <h2>{t("attach.title")}</h2>
-        <button class="icon-btn" title={t("settings.close")} on:click={() => (attachmentsOpen = false)}>
-          <Icon name="x" />
-        </button>
-      </div>
-      {#if attachments.length === 0}
-        <p class="files-empty">{t("attach.empty")}</p>
-      {:else}
-        <div class="files-grid">
-          {#each attachments as a (a.path)}
-            <div class="file-item">
-              <a class="file-thumb" href={fileUrl(a.path)} target="_blank" rel="noopener" title={a.name}>
-                {#if isImageFile(a.path)}
-                  <img src={fileUrl(a.path)} alt={a.name} loading="lazy" />
-                {:else}
-                  <Icon name="file" size={26} />
-                {/if}
-              </a>
-              <div class="file-name" title={a.path}>{a.name}</div>
-              <div class="file-meta">{formatSize(a.size)}</div>
-              <div class="file-actions">
-                <button class="btn" on:click={() => insertAttachment(a.path)}>{t("attach.insert")}</button>
-                <button class="btn" on:click={() => copyAttachment(a.path)}>{t("attach.copy")}</button>
-                <button class="icon-btn danger" title={t("app.delete")} on:click={() => deleteAttachment(a.path)}>
-                  <Icon name="trash" size={14} />
-                </button>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
+{#if attachmentsOpen && attachmentsComp}
+  <svelte:component
+    this={attachmentsComp}
+    {t}
+    items={attachments}
+    onInsert={insertAttachment}
+    onCopy={copyAttachment}
+    onDelete={deleteAttachment}
+    onClose={() => (attachmentsOpen = false)}
+  />
 {/if}
 
 {#if previewSrc}
@@ -1589,52 +1575,16 @@
   </div>
 {/if}
 
-{#if trashOpen}
-  <div
-    class="overlay"
-    role="dialog"
-    aria-modal="true"
-    tabindex="-1"
-    on:click|self={() => (trashOpen = false)}
-    on:keydown={(e) => {
-      if (e.key === "Escape") trashOpen = false;
-    }}
-  >
-    <div class="card trash-card">
-      <div class="settings-head">
-        <h2>{t("trash.title")}</h2>
-        {#if trashItems.length}
-          <button class="btn" on:click={emptyTrash}>{t("trash.emptyAction")}</button>
-        {/if}
-        <button class="icon-btn" title={t("settings.close")} on:click={() => (trashOpen = false)}>
-          <Icon name="x" />
-        </button>
-      </div>
-      {#if trashItems.length === 0}
-        <p class="files-empty">{t("trash.empty")}</p>
-      {:else}
-        <div class="trash-list">
-          {#each trashItems as item (item.name)}
-            <div class="trash-item">
-              <div class="trash-main">
-                <div class="trash-name">{item.original || item.name}</div>
-                <div class="trash-meta">
-                  {item.kind === "dir" ? t("trash.folder") : t("trash.file")}
-                  · {new Date(item.at).toLocaleString()}{item.original ? "" : " · " + t("trash.unknown")}
-                </div>
-              </div>
-              <button class="btn" disabled={!item.original} on:click={() => restoreTrash(item)}>
-                {t("trash.restore")}
-              </button>
-              <button class="icon-btn danger" title={t("trash.purge")} on:click={() => purgeTrash(item)}>
-                <Icon name="trash" size={14} />
-              </button>
-            </div>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </div>
+{#if trashOpen && trashComp}
+  <svelte:component
+    this={trashComp}
+    {t}
+    items={trashItems}
+    onRestore={restoreTrash}
+    onPurge={purgeTrash}
+    onEmpty={emptyTrash}
+    onClose={() => (trashOpen = false)}
+  />
 {/if}
 
 {#if toast}
