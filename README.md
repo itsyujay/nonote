@@ -10,7 +10,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 - **Spaces** — mount several folders in one server (`notes`, `memory`, …); per-space encryption and read-only flags; switch in the sidebar.
 - **Self-built editor** — our own block parser + contenteditable; 7.2 KB gzip, no editor framework.
 - **Encrypted at rest** — Argon2id key derivation, ChaCha20-Poly1305 per file, path-bound AAD.
-- **Real folder tree** — create, nest and move folders and notes; hover a row for rename/delete, folders included, and deleting the open note opens the first remaining one.
+- **Real folder tree** — create, nest and move folders and notes; hover a row for rename/delete, drag a row onto a folder to move it, and deleting the open note opens the first remaining one.
 - **Built-in MCP** — `list_tree`, `read_note`, `write_note`, `append_note`, `edit_note`, `search_notes`, `move_path`, `create_folder`, `delete_path`, `list_attachments`.
 - **Live refresh** — the open note notices edits made by agents or other devices within a few seconds, and the sidebar updates when notes move; saving compares the mtime you loaded, so a note changed elsewhere asks before it is overwritten.
 - **Links** — a backlinks panel under the tree lists notes that reference the open note; clicking an unresolved `[[wiki]]` link creates it.
@@ -226,7 +226,7 @@ Measured on 10,000 notes (WSL Ubuntu, release build, localhost):
 | Search (CJK) | 7.62 ms avg, 11.2 ms p95 |
 | Resident memory | ~11 MB |
 | Windows binary | 3.8 MB |
-| Initial JS | 34.6 KB gzip |
+| Initial JS | 35.3 KB gzip |
 | Self-built editor chunk (lazy) | 7.2 KB gzip |
 
 The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTML in 7.47 ms** (about 134 MB/s, release build, 20 runs).
@@ -237,7 +237,7 @@ The Rust read-only renderer (`pulldown-cmark`) turns **1 MB of Markdown into HTM
 
 | Item | Budget | Current |
 |---|---|---|
-| Initial JS (gzip) | 36 KB | 34.6 KB |
+| Initial JS (gzip) | 36 KB | 35.3 KB |
 | Self-built editor (gzip) | 12 KB | 7.2 KB |
 | CSS (gzip) | 8 KB | 3.2 KB |
 | Binary | 6 MB | 3.8 MB |

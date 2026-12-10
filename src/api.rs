@@ -225,6 +225,7 @@ async fn mkdir(
     Json(body): Json<PathBody>,
 ) -> Result<Json<Value>, AppError> {
     state.vault.mkdir(&body.path)?;
+    state.reindex();
     Ok(Json(json!({ "ok": true })))
 }
 

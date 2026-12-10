@@ -40,6 +40,8 @@
   let menuFor = null;
   let menuX = 0;
   let menuY = 0;
+  let dragPath = "";
+  let dragOverPath = "";
   let toast = "";
   let toastTimer;
   let searchTimer;
@@ -789,6 +791,65 @@
     menuFor = null;
   }
 
+  function folderOf(path) {
+    return path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+  }
+
+  function onRowDragStart(event, node) {
+    if (node.kind === "space") return;
+    dragPath = node.path;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", node.path);
+  }
+
+  function onRowDragOver(event, node) {
+    if (!dragPath) return;
+    const target = node.kind === "dir" ? node.path : folderOf(node.path);
+    if (!target || target === dragPath || target.startsWith(dragPath + "/")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    dragOverPath = target;
+  }
+
+  function onRowDragLeave(event, node) {
+    const target = node.kind === "dir" ? node.path : folderOf(node.path);
+    if (dragOverPath === target) dragOverPath = "";
+  }
+
+  async function onRowDrop(event, node) {
+    if (!dragPath) return;
+    event.preventDefault();
+    const source = dragPath;
+    const targetDir = node.kind === "dir" ? node.path : folderOf(node.path);
+    dragPath = "";
+    dragOverPath = "";
+    if (!targetDir || targetDir === source || targetDir.startsWith(source + "/")) return;
+    if (folderOf(source) === targetDir) return;
+    const name = source.split("/").pop();
+    const target = targetDir + "/" + name;
+    const nextOpen =
+      current === source
+        ? target
+        : current.startsWith(source + "/")
+          ? target + current.slice(source.length)
+          : null;
+    try {
+      await api("/api/move", { method: "POST", ...jsonBody({ from: source, to: target }) });
+      noteCache.delete(source);
+      noteCache.delete(target);
+      await evictCachedNotes(source);
+      await evictCachedNotes(target);
+      await evictTreeCache();
+      markSelfWrite();
+      if (nextOpen) current = "";
+      await reloadTreeQuietly();
+      if (nextOpen) await openNote(nextOpen, true);
+      toastMsg(t("toast.moved", target));
+    } catch (e) {
+      toastMsg(e.message);
+    }
+  }
+
   function clearOpenNote() {
     current = "";
     content = "";
@@ -1235,6 +1296,8 @@
         <button
           class="row"
           class:active={node.path === current}
+          class:drag-over={node.kind === "dir" && dragOverPath === node.path}
+          draggable={node.kind !== "space"}
           style={`padding-left:${8 + node.depth * 14}px`}
           on:click={(e) => {
             if (e.target.closest && e.target.closest(".row-more")) return;
@@ -1242,6 +1305,14 @@
           }}
           on:mouseenter={() => node.kind === "note" && hoverPrefetch(node.path)}
           on:focus={() => node.kind === "note" && hoverPrefetch(node.path)}
+          on:dragstart={(e) => onRowDragStart(e, node)}
+          on:dragover={(e) => onRowDragOver(e, node)}
+          on:dragleave={(e) => onRowDragLeave(e, node)}
+          on:drop={(e) => onRowDrop(e, node)}
+          on:dragend={() => {
+            dragPath = "";
+            dragOverPath = "";
+          }}
         >
           {#if node.kind === "dir"}
             <span class="caret" class:open={!collapsed.has(node.path)}><Icon name="chevron" size={13} /></span>
