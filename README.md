@@ -27,6 +27,10 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 
 > Status: v0.1.0, early. Single-user, one vault per process. See [Security model](#security-model).
 
+## Download
+
+Prebuilt binaries for Linux (static), Windows and macOS are attached to each [release](https://github.com/itsyujay/nonote/releases). Unpack the archive and run `./nonote --help`.
+
 ## Quick start
 
 Build (Rust 1.85+; Node 22+ only for the bundled UI):

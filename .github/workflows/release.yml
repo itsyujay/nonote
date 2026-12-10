@@ -1,0 +1,119 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            asset: nonote-linux-x86_64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            asset: nonote-windows-x86_64
+          - os: macos-13
+            target: x86_64-apple-darwin
+            asset: nonote-macos-x86_64
+          - os: macos-14
+            target: aarch64-apple-darwin
+            asset: nonote-macos-aarch64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build UI
+        run: cd web && npm ci && npm run build
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=nonote
+          if [ "${{ matrix.target }}" = "x86_64-pc-windows-msvc" ]; then bin=nonote.exe; fi
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/$bin" dist/
+          cp README.md LICENSE dist/
+          tar -C dist -czf "${{ matrix.asset }}.tar.gz" .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Release notes
+        run: |
+          cat > notes.md <<'NOTES'
+          File-first, encrypted Markdown notes in a single Rust binary, with a built-in MCP endpoint for agents.
+
+          ## Downloads
+
+          | Platform | File |
+          |---|---|
+          | Linux x86_64 (static) | `nonote-linux-x86_64.tar.gz` |
+          | Windows x86_64 | `nonote-windows-x86_64.tar.gz` |
+          | macOS Intel | `nonote-macos-x86_64.tar.gz` |
+          | macOS Apple silicon | `nonote-macos-aarch64.tar.gz` |
+
+          Each archive contains the `nonote` binary, README and LICENSE.
+
+          ## Quick start
+
+          ```bash
+          ./nonote init ~/notes --encrypt
+          NONOTE_PASSPHRASE='your passphrase' ./nonote serve ~/notes --port 3032
+          ```
+
+          Open http://127.0.0.1:3032. `init` writes the MCP token to `<vault>/.nonote/mcp-token.txt`.
+
+          ## Highlights in 0.1.0
+
+          - File-first vault, Argon2id key derivation, AEAD encryption at rest, per-path AAD
+          - Multiple spaces (encrypted notes plus a plaintext shared-memory folder), per-space read-only
+          - Self-built block editor: tables, images, tasks, undo/redo, cross-block selection, Markdown-faithful clipboard
+          - Quick capture and daily notes, backlinks, wiki links, live refresh of agent edits, offline reading
+          - Attachments panel, image lightbox, any-file upload, trash with restore
+          - MCP tools: tree, read/write/append/edit, search, move, folders, trash, attachments
+          - Read-only server-rendered pages at `/p/<space>/<path>`
+
+          See the README for the full manual and security model.
+          NOTES
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" assets/*.tar.gz --title "nonote ${GITHUB_REF_NAME}" --notes-file notes.md
