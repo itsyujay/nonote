@@ -23,7 +23,7 @@ nonote is a single Rust binary that serves a folder of plain Markdown files as a
 
 ![nonote](docs/desktop.png)
 
-![live preview](docs/live-preview.png)
+![editor](docs/live-preview.png)
 
 > Status: v0.1.0, early. Single-user, one vault per process. See [Security model](#security-model).
 

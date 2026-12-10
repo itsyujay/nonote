@@ -1207,6 +1207,7 @@
         previewSrc = "";
         attachmentsOpen = false;
         trashOpen = false;
+        settingsOpen = false;
         closeMenu();
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {

@@ -70,7 +70,7 @@ export default {
   "rename.title": "Rename note",
   "rename.hint": "The .md extension is kept; type folder/name to move it too.",
   "rename.save": "Save",
-  "capture.placeholder": "Quick note… Enter saves to today",
+  "capture.placeholder": "Quick note… Enter saves",
   "capture.openToday": "Open today's note",
   "capture.saved": "Saved to today",
   "capture.failed": "Could not save: {0}",

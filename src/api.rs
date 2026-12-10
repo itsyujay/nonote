@@ -607,6 +607,7 @@ th,td {{ border:1px solid var(--border); padding:8px 12px; text-align:left; }}
 th {{ background:var(--panel); }}
 img {{ max-width:100%; border-radius:8px; }}
 li.task-list-item {{ list-style:none; }}
+li:has(> input[type=checkbox]) {{ list-style:none; }}
 input[type=checkbox] {{ margin-right:8px; }}
 </style>
 </head>
